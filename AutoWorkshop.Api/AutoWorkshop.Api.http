@@ -1,6 +1,13 @@
-@AutoWorkshop.Api_HostAddress = http://localhost:5016
+@AutoWorkshop_HostAddress = http://localhost:5150
 
-GET {{AutoWorkshop.Api_HostAddress}}/weatherforecast/
+### List customers
+GET {{AutoWorkshop_HostAddress}}/api/customers
+Accept: application/json
+
+###
+
+### List repair jobs
+GET {{AutoWorkshop_HostAddress}}/api/repair-jobs
 Accept: application/json
 
 ###
