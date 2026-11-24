@@ -1,0 +1,50 @@
+# Build outputs
+bin/
+obj/
+out/
+artifacts/
+
+# IDE & editor files
+.vs/
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.DotSettings.user
+*.swp
+*~
+
+# Test results & coverage
+TestResults/
+coverage*/
+*.trx
+*.coverage
+*.coveragexml
+
+# Local databases & runtime logs
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+logs/
+*.log
+
+# Local secrets & environment overrides
+appsettings.Local.json
+appsettings.*.Local.json
+.env
+.env.*
+
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Local-only documentation and agent continuity state (NEVER commit to Git)
+.agent/
+docs/
+*.md

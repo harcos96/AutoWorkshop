@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="AutoWorkshop.Api/AutoWorkshop.Api.csproj" />
+  <Project Path="AutoWorkshop.Contracts/AutoWorkshop.Contracts.csproj" />
+  <Project Path="AutoWorkshop.Tests/AutoWorkshop.Tests.csproj" />
+  <Project Path="AutoWorkshop.Web/AutoWorkshop.Web.csproj" />
+</Solution>
