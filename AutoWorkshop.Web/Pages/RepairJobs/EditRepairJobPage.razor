@@ -1,0 +1,328 @@
+@page "/repair-jobs/{Id:int}/edit"
+@implements IDisposable
+@inject IWorkshopApiClient ApiClient
+@inject NavigationManager Navigation
+
+<PageTitle>Munka szerkesztése – AutoWorkshop</PageTitle>
+
+<div class="aw-page-header">
+    <div>
+        <h1 class="aw-page-title">Munka szerkesztése</h1>
+        <p class="aw-page-subtitle d-flex flex-wrap align-items-center gap-2">
+            <span>Munka azonosító: #@Id</span>
+            @if (!_isLoading && !_loadFailed)
+            {
+                <StatusBadge Status="_originalStatus" />
+                <span class="aw-hours">Becsült munkaóra: @_estimatedHours.ToString("0.##") óra</span>
+            }
+        </p>
+    </div>
+    <a class="btn btn-outline-secondary" href="repair-jobs">Vissza a munkákhoz</a>
+</div>
+
+@if (_isLoading)
+{
+    <LoadingIndicator Message="Munka adatainak betöltése..." />
+}
+else if (_loadFailed)
+{
+    <AlertBanner Message="@_errorMessage" Kind="AlertKind.Error" Dismissible="false" />
+    <a class="btn btn-outline-secondary" href="repair-jobs">Vissza a munkákhoz</a>
+}
+else
+{
+    <div class="aw-card" style="max-width: 780px;">
+        <EditForm EditContext="_editContext" OnValidSubmit="HandleUpdateAsync">
+            <DataAnnotationsValidator />
+
+            <AlertBanner Message="@_errorMessage"
+                         Details="@_errorDetails"
+                         Kind="AlertKind.Error"
+                         OnDismiss="ClearErrors" />
+
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label" for="edit-job-customer">Ügyfél</label>
+                    <InputSelect id="edit-job-customer" class="form-select" @bind-Value="_model.CustomerId">
+                        @foreach (CustomerDto customer in _customers)
+                        {
+                            <option value="@customer.Id">@customer.FullName (#@customer.Id)</option>
+                        }
+                    </InputSelect>
+                    <ValidationMessage For="() => _model.CustomerId" />
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label" for="edit-job-status">Munka állapota</label>
+                    <InputSelect id="edit-job-status"
+                                 class="form-select"
+                                 disabled="@(_allowedStatuses.Count <= 1)"
+                                 @bind-Value="_model.Status">
+                        @foreach (RepairStatus status in _allowedStatuses)
+                        {
+                            <option value="@status">@status.ToDisplayName()</option>
+                        }
+                    </InputSelect>
+                    <div class="form-text">
+                        @if (_originalStatus == RepairStatus.Completed)
+                        {
+                            <span>A munka befejezett állapotú, visszalépés korábbi állapotba nem engedélyezett.</span>
+                        }
+                        else
+                        {
+                            <span>Az állapot csak előre léptethető (Felvett Munka → Elvégzés alatt → Befejezett).</span>
+                        }
+                    </div>
+                    <ValidationMessage For="() => _model.Status" />
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label" for="edit-job-plate">Gépjármű rendszáma</label>
+                    <InputText id="edit-job-plate"
+                               class="form-control text-uppercase"
+                               placeholder="ABC-123"
+                               @bind-Value="_model.LicensePlate" />
+                    <div class="form-text">Formátum: @LicensePlateRules.FormatDescription</div>
+                    <ValidationMessage For="() => _model.LicensePlate" />
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label" for="edit-job-year">Gyártási év</label>
+                    <InputNumber id="edit-job-year"
+                                 class="form-control"
+                                 min="@ManufactureYearAttribute.MinYear"
+                                 max="@DateTime.Today.Year"
+                                 @bind-Value="_model.ManufactureYear" />
+                    <div class="form-text">@ManufactureYearAttribute.MinYear – @DateTime.Today.Year között</div>
+                    <ValidationMessage For="() => _model.ManufactureYear" />
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label" for="edit-job-severity">Hiba súlyossága (1–10)</label>
+                    <InputNumber id="edit-job-severity"
+                                 class="form-control"
+                                 min="1"
+                                 max="10"
+                                 @bind-Value="_model.Severity" />
+                    <div class="form-text">1: enyhe – 10: kritikus</div>
+                    <ValidationMessage For="() => _model.Severity" />
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label" for="edit-job-category">Munka kategóriája</label>
+                    <InputSelect id="edit-job-category" class="form-select" @bind-Value="_model.Category">
+                        @foreach (RepairCategory category in Categories)
+                        {
+                            <option value="@category">@category.ToDisplayName()</option>
+                        }
+                    </InputSelect>
+                    <ValidationMessage For="() => _model.Category" />
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label" for="edit-job-issue">Hibák rövid leírása</label>
+                    <InputTextArea id="edit-job-issue"
+                                   class="form-control"
+                                   rows="3"
+                                   @bind-Value="_model.IssueDescription" />
+                    <ValidationMessage For="() => _model.IssueDescription" />
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label" for="edit-job-log">
+                        Javítási napló
+                        @if (IsRepairLogRequired)
+                        {
+                            <span class="text-danger ms-1">* (Kötelező Befejezett állapotnál)</span>
+                        }
+                        else
+                        {
+                            <span class="text-muted fw-normal ms-1">(opcionális)</span>
+                        }
+                    </label>
+                    <InputTextArea id="edit-job-log"
+                                   class="form-control"
+                                   rows="4"
+                                   placeholder="@(IsRepairLogRequired ? "Írja le az elvégzett javításokat (kötelező)..." : "Felvett Munka és Elvégzés alatt állapotban üresen hagyható...")"
+                                   @bind-Value="_model.RepairLog" />
+                    <div class="form-text @(IsRepairLogRequired ? "text-danger" : string.Empty)">
+                        @if (IsRepairLogRequired)
+                        {
+                            <span>Befejezett állapot mentéséhez a javítási napló kitöltése kötelező (nem állhat csak szóközökből).</span>
+                        }
+                        else
+                        {
+                            <span>Befejezett állapot kiválasztásakor kötelezővé válik.</span>
+                        }
+                    </div>
+                    <ValidationMessage For="() => _model.RepairLog" />
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 mt-4">
+                <button type="submit"
+                        class="btn btn-primary"
+                        disabled="@_isSubmitting">
+                    @(_isSubmitting ? "Mentés folyamatban..." : "Változtatások mentése")
+                </button>
+                <a class="btn btn-outline-secondary" href="repair-jobs">Mégse</a>
+            </div>
+        </EditForm>
+    </div>
+}
+
+@code {
+    private static readonly RepairCategory[] Categories = Enum.GetValues<RepairCategory>();
+
+    [Parameter]
+    public int Id { get; set; }
+
+    private UpdateRepairJobRequest _model = new();
+    private EditContext? _editContext;
+    private ValidationMessageStore? _serverMessages;
+    private List<CustomerDto> _customers = [];
+    private IReadOnlyList<RepairStatus> _allowedStatuses = [];
+    private RepairStatus _originalStatus;
+    private decimal _estimatedHours;
+    private bool _isLoading = true;
+    private bool _loadFailed;
+    private bool _isSubmitting;
+    private string? _errorMessage;
+    private IReadOnlyList<string>? _errorDetails;
+
+    private bool IsRepairLogRequired => _model.Status == RepairStatus.Completed;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _isLoading = true;
+        _loadFailed = false;
+        ClearErrors();
+
+        try
+        {
+            Task<RepairJobDto> jobTask = ApiClient.GetRepairJobByIdAsync(Id);
+            Task<IReadOnlyList<CustomerDto>> customersTask = ApiClient.GetCustomersAsync();
+
+            await Task.WhenAll(jobTask, customersTask);
+
+            RepairJobDto job = jobTask.Result;
+            _customers = customersTask.Result.ToList();
+            _originalStatus = job.Status;
+            _allowedStatuses = job.Status.GetAllowedStatuses();
+            _estimatedHours = job.EstimatedHours;
+
+            _model = new UpdateRepairJobRequest
+            {
+                CustomerId = job.CustomerId,
+                LicensePlate = job.LicensePlate,
+                ManufactureYear = job.ManufactureYear,
+                Category = job.Category,
+                IssueDescription = job.IssueDescription,
+                Severity = job.Severity,
+                RepairLog = job.RepairLog,
+                Status = job.Status
+            };
+
+            AttachEditContext(_model);
+        }
+        catch (ApiException ex)
+        {
+            _loadFailed = true;
+            _errorMessage = ex.Message;
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void AttachEditContext(UpdateRepairJobRequest model)
+    {
+        if (_editContext is not null)
+        {
+            _editContext.OnFieldChanged -= HandleFieldChanged;
+        }
+
+        _editContext = new EditContext(model);
+        _serverMessages = new ValidationMessageStore(_editContext);
+        _editContext.OnFieldChanged += HandleFieldChanged;
+    }
+
+    private void HandleFieldChanged(object? sender, FieldChangedEventArgs args)
+    {
+        if (_editContext is null || _serverMessages is null)
+        {
+            return;
+        }
+
+        _serverMessages.Clear(args.FieldIdentifier);
+
+        if (args.FieldIdentifier.FieldName == nameof(UpdateRepairJobRequest.Status))
+        {
+            _serverMessages.Clear(_editContext.Field(nameof(UpdateRepairJobRequest.RepairLog)));
+        }
+
+        _editContext.NotifyValidationStateChanged();
+    }
+
+    private async Task HandleUpdateAsync()
+    {
+        if (_editContext is null || _serverMessages is null)
+        {
+            return;
+        }
+
+        _isSubmitting = true;
+        ClearErrors();
+        _serverMessages.Clear();
+        _editContext.NotifyValidationStateChanged();
+
+        try
+        {
+            await ApiClient.UpdateRepairJobAsync(Id, _model);
+            Navigation.NavigateTo("repair-jobs");
+        }
+        catch (ApiException ex)
+        {
+            _errorMessage = ex.Message;
+            _errorDetails = ex.ValidationErrors.Count > 0 ? ex.GetAllErrorMessages() : null;
+            ApplyServerValidationErrors(ex.ValidationErrors);
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+
+    private void ApplyServerValidationErrors(IReadOnlyDictionary<string, string[]> errors)
+    {
+        if (_editContext is null || _serverMessages is null)
+        {
+            return;
+        }
+
+        _serverMessages.Clear();
+
+        foreach (KeyValuePair<string, string[]> pair in errors)
+        {
+            FieldIdentifier field = _editContext.Field(pair.Key);
+            _serverMessages.Add(field, pair.Value);
+        }
+
+        _editContext.NotifyValidationStateChanged();
+    }
+
+    private void ClearErrors()
+    {
+        _errorMessage = null;
+        _errorDetails = null;
+    }
+
+    public void Dispose()
+    {
+        if (_editContext is not null)
+        {
+            _editContext.OnFieldChanged -= HandleFieldChanged;
+        }
+    }
+}
