@@ -1,0 +1,203 @@
+@page "/customers"
+@inject IWorkshopApiClient ApiClient
+
+<PageTitle>Ügyfelek – AutoWorkshop</PageTitle>
+
+<div class="aw-page-header">
+    <div>
+        <h1 class="aw-page-title">Ügyfelek</h1>
+        <p class="aw-page-subtitle">
+            @if (_isLoading)
+            {
+                <span>Ügyféllista betöltése...</span>
+            }
+            else
+            {
+                <span>Összesen @_customers.Count regisztrált ügyfél</span>
+            }
+        </p>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+        <button type="button"
+                class="btn btn-outline-secondary"
+                disabled="@_isLoading"
+                @onclick="LoadCustomersAsync">
+            Frissítés
+        </button>
+        <a class="btn btn-primary" href="customers/new">+ Új ügyfél felvétele</a>
+    </div>
+</div>
+
+<AlertBanner Message="@_errorMessage"
+             Details="@_errorDetails"
+             Kind="AlertKind.Error"
+             OnDismiss="ClearError" />
+
+<AlertBanner Message="@_successMessage"
+             Kind="AlertKind.Success"
+             OnDismiss="ClearSuccess" />
+
+@if (_isLoading)
+{
+    <LoadingIndicator Message="Ügyfelek betöltése..." />
+}
+else if (_customers.Count == 0)
+{
+    <div class="aw-card text-center py-5">
+        <h2 class="h5 fw-bold mb-2">Még nincs rögzített ügyfél</h2>
+        <p class="text-muted mb-4">
+            Vegye fel az első ügyfelet, hogy javítási munkákat társíthasson hozzá.
+        </p>
+        <a class="btn btn-primary" href="customers/new">+ Első ügyfél felvétele</a>
+    </div>
+}
+else
+{
+    <div class="aw-card p-0 overflow-hidden">
+        <div class="aw-table-wrap">
+            <table class="aw-table">
+                <thead>
+                    <tr>
+                        <th>Ügyfélszám</th>
+                        <th>Ügyfél neve</th>
+                        <th>Lakcím</th>
+                        <th>E-mail cím</th>
+                        <th class="text-end">Műveletek</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (CustomerDto customer in _customers)
+                    {
+                        <tr>
+                            <td class="fw-semibold text-muted">#@customer.Id</td>
+                            <td class="fw-semibold">@customer.FullName</td>
+                            <td>@customer.Address</td>
+                            <td>
+                                <a href="mailto:@customer.Email" class="text-decoration-none">@customer.Email</a>
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <div class="d-inline-flex gap-1">
+                                    <a class="btn btn-sm btn-outline-secondary"
+                                       href="customers/@customer.Id/jobs">
+                                        Munkái
+                                    </a>
+                                    <a class="btn btn-sm btn-outline-primary"
+                                       href="customers/@customer.Id/edit">
+                                        Szerkesztés
+                                    </a>
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-danger"
+                                            @onclick="() => RequestDelete(customer)">
+                                        Törlés
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+<ConfirmDeleteModal IsVisible="@(_customerPendingDelete is not null)"
+                    Title="Ügyfél törlése"
+                    Message="@DeleteConfirmationMessage"
+                    SecondaryNote="Figyelem: az ügyfélhez tartozó összes javítási munka is véglegesen törlődik!"
+                    ConfirmText="Ügyfél törlése"
+                    IsBusy="@_isDeleting"
+                    OnConfirm="ConfirmDeleteAsync"
+                    OnCancel="CancelDelete" />
+
+@code {
+    private List<CustomerDto> _customers = [];
+    private bool _isLoading = true;
+    private bool _isDeleting;
+    private CustomerDto? _customerPendingDelete;
+    private string? _errorMessage;
+    private IReadOnlyList<string>? _errorDetails;
+    private string? _successMessage;
+
+    private string DeleteConfirmationMessage => _customerPendingDelete is null
+        ? string.Empty
+        : $"Biztosan törölni szeretné „{_customerPendingDelete.FullName}” (#{_customerPendingDelete.Id}) ügyfelet?";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadCustomersAsync();
+    }
+
+    private async Task LoadCustomersAsync()
+    {
+        _isLoading = true;
+        ClearError();
+
+        try
+        {
+            IReadOnlyList<CustomerDto> result = await ApiClient.GetCustomersAsync();
+            _customers = result.ToList();
+        }
+        catch (ApiException ex)
+        {
+            _errorMessage = ex.Message;
+            _errorDetails = ex.ValidationErrors.Count > 0 ? ex.GetAllErrorMessages() : null;
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void RequestDelete(CustomerDto customer)
+    {
+        ClearSuccess();
+        _customerPendingDelete = customer;
+    }
+
+    private void CancelDelete()
+    {
+        if (!_isDeleting)
+        {
+            _customerPendingDelete = null;
+        }
+    }
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (_customerPendingDelete is null || _isDeleting)
+        {
+            return;
+        }
+
+        CustomerDto target = _customerPendingDelete;
+        _isDeleting = true;
+        ClearError();
+
+        try
+        {
+            await ApiClient.DeleteCustomerAsync(target.Id);
+            _customers.RemoveAll(c => c.Id == target.Id);
+            _customerPendingDelete = null;
+            _successMessage = $"„{target.FullName}” (#{target.Id}) ügyfél sikeresen törölve.";
+        }
+        catch (ApiException ex)
+        {
+            _customerPendingDelete = null;
+            _errorMessage = ex.Message;
+            _errorDetails = ex.ValidationErrors.Count > 0 ? ex.GetAllErrorMessages() : null;
+        }
+        finally
+        {
+            _isDeleting = false;
+        }
+    }
+
+    private void ClearError()
+    {
+        _errorMessage = null;
+        _errorDetails = null;
+    }
+
+    private void ClearSuccess() => _successMessage = null;
+}
