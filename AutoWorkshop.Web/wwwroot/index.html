@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="hu">
 
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>AutoWorkshop.Web</title>
+    <title>AutoWorkshop – Autószerelő munkanyilvántartó</title>
     <base href="/" />
     <link rel="preload" id="webassembly" />
     <link rel="stylesheet" href="lib/bootstrap/dist/css/bootstrap.min.css" />
@@ -16,17 +16,16 @@
 
 <body>
     <div id="app">
-        <svg class="loading-progress">
-            <circle r="40%" cx="50%" cy="50%" />
-            <circle r="40%" cx="50%" cy="50%" />
-        </svg>
-        <div class="loading-progress-text"></div>
+        <div class="aw-boot-screen">
+            <div class="aw-boot-spinner" aria-hidden="true"></div>
+            <div class="aw-boot-label">AutoWorkshop betöltése...</div>
+        </div>
     </div>
 
     <div id="blazor-error-ui">
-        An unhandled error has occurred.
-        <a href="." class="reload">Reload</a>
-        <span class="dismiss">🗙</span>
+        Váratlan hiba történt az alkalmazás futása közben.
+        <a href="." class="reload">Oldal újratöltése</a>
+        <span class="dismiss" role="button" aria-label="Bezárás">✕</span>
     </div>
     <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
 </body>

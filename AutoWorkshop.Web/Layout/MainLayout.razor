@@ -1,16 +1,24 @@
 ﻿@inherits LayoutComponentBase
-<div class="page">
-    <div class="sidebar">
+
+<div class="aw-shell">
+    <aside class="aw-sidebar">
         <NavMenu />
-    </div>
+    </aside>
 
-    <main>
-        <div class="top-row px-4">
-            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
-        </div>
+    <div class="aw-workspace">
+        <header class="aw-topbar">
+            <div class="aw-topbar-title">
+                <span class="aw-topbar-dot" aria-hidden="true"></span>
+                <span>Autószerelő munkanyilvántartó</span>
+            </div>
+            <div class="aw-topbar-actions">
+                <a class="btn btn-sm btn-outline-secondary" href="customers/new">+ Új ügyfél</a>
+                <a class="btn btn-sm btn-warning fw-semibold text-dark" href="repair-jobs/new">+ Új munka</a>
+            </div>
+        </header>
 
-        <article class="content px-4">
+        <main class="aw-content">
             @Body
-        </article>
-    </main>
+        </main>
+    </div>
 </div>

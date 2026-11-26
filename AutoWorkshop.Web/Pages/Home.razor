@@ -1,7 +1,77 @@
 ﻿@page "/"
 
-<PageTitle>Autószerelő munkanyilvántartó</PageTitle>
+<PageTitle>Kezdőlap – AutoWorkshop</PageTitle>
 
-<h1>Autószerelő munkanyilvántartó</h1>
+<section class="aw-hero mb-4">
+    <div class="aw-hero-badge">Műhelyirányítási rendszer</div>
+    <h1 class="aw-hero-title">Autószerelő munkanyilvántartó</h1>
+    <p class="aw-hero-lead mb-0">
+        Kezelje átláthatóan az ügyfeleket, a hozzájuk tartozó javítási munkákat, az egyirányú
+        munkafolyamatot és a dinamikusan számított munkaóra-becsléseket.
+    </p>
+</section>
 
-<p>Üdvözöljük a műhely nyilvántartó rendszerében.</p>
+<div class="row g-4 mb-4">
+    <div class="col-md-6">
+        <div class="aw-card h-100 d-flex flex-column justify-content-between">
+            <div>
+                <h2 class="h5 fw-bold mb-2">Ügyfelek kezelése</h2>
+                <p class="text-muted mb-3">
+                    Ügyfelek felvétele, adatok frissítése, törlése és az egyes ügyfelekhez rendelt
+                    javítási munkák áttekintése.
+                </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-primary" href="customers">Ügyfelek listázása</a>
+                <a class="btn btn-outline-primary" href="customers/new">Új ügyfél felvétele</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="aw-card h-100 d-flex flex-column justify-content-between">
+            <div>
+                <h2 class="h5 fw-bold mb-2">Munkák és munkaóra-becslés</h2>
+                <p class="text-muted mb-3">
+                    Javítási munkák rögzítése, állapotkövetése, javítási napló vezetése és az aktuális
+                    műhely-leterheltség alapján számított munkaóra-esztimáció megtekintése.
+                </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-warning fw-semibold text-dark" href="repair-jobs">Munkák listázása</a>
+                <a class="btn btn-outline-secondary" href="repair-jobs/new">Új munka felvétele</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="aw-card">
+    <h2 class="h6 text-uppercase text-muted fw-bold mb-3">Munkafolyamat és becslési szabályok</h2>
+    <div class="row g-3">
+        <div class="col-lg-6">
+            <div class="aw-info-tile">
+                <div class="fw-semibold mb-1">Egyirányú állapotváltás</div>
+                <div class="d-flex flex-wrap align-items-center gap-2 small">
+                    <span class="aw-badge aw-badge-registered">Felvett Munka</span>
+                    <span class="text-muted">→</span>
+                    <span class="aw-badge aw-badge-inprogress">Elvégzés alatt</span>
+                    <span class="text-muted">→</span>
+                    <span class="aw-badge aw-badge-completed">Befejezett</span>
+                </div>
+                <p class="small text-muted mt-2 mb-0">
+                    Befejezett állapothoz a javítási napló kitöltése kötelező; visszalépés korábbi állapotba nem engedélyezett.
+                </p>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="aw-info-tile">
+                <div class="fw-semibold mb-1">Dinamikus munkaóra-esztimáció</div>
+                <p class="small text-muted mb-0">
+                    Képlet: <strong>kategória alapóra × jármű életkor súly × hiba súlyosság × aktív leterheltség</strong>.
+                    A becslés automatikusan frissül a nem befejezett munkák darabszáma alapján.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
