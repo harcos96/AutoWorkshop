@@ -1,0 +1,14 @@
+<span class="aw-badge @BadgeCssClass">@Status.ToDisplayName()</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public RepairStatus Status { get; set; }
+
+    private string BadgeCssClass => Status switch
+    {
+        RepairStatus.Registered => "aw-badge-registered",
+        RepairStatus.InProgress => "aw-badge-inprogress",
+        RepairStatus.Completed => "aw-badge-completed",
+        _ => "aw-badge-category"
+    };
+}

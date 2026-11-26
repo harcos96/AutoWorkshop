@@ -1,0 +1,57 @@
+@if (HasContent)
+{
+    <div class="alert @AlertCssClass d-flex justify-content-between align-items-start gap-3 mb-4" role="alert">
+        <div class="flex-grow-1">
+            @if (!string.IsNullOrWhiteSpace(Message))
+            {
+                <div class="fw-semibold">@Message</div>
+            }
+
+            @if (Details is { Count: > 0 })
+            {
+                <ul class="mb-0 mt-1 ps-3">
+                    @foreach (string detail in Details)
+                    {
+                        <li>@detail</li>
+                    }
+                </ul>
+            }
+        </div>
+
+        @if (Dismissible && OnDismiss.HasDelegate)
+        {
+            <button type="button"
+                    class="btn-close"
+                    aria-label="Üzenet bezárása"
+                    @onclick="OnDismiss">
+            </button>
+        }
+    </div>
+}
+
+@code {
+    [Parameter]
+    public string? Message { get; set; }
+
+    [Parameter]
+    public IReadOnlyList<string>? Details { get; set; }
+
+    [Parameter]
+    public AlertKind Kind { get; set; } = AlertKind.Error;
+
+    [Parameter]
+    public bool Dismissible { get; set; } = true;
+
+    [Parameter]
+    public EventCallback OnDismiss { get; set; }
+
+    private bool HasContent => !string.IsNullOrWhiteSpace(Message) || (Details is { Count: > 0 });
+
+    private string AlertCssClass => Kind switch
+    {
+        AlertKind.Success => "alert-success",
+        AlertKind.Info => "alert-info",
+        AlertKind.Warning => "alert-warning",
+        _ => "alert-danger"
+    };
+}

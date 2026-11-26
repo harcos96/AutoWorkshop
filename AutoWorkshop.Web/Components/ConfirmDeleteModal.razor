@@ -1,0 +1,55 @@
+@if (IsVisible)
+{
+    <div class="aw-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="aw-confirm-modal-title">
+        <div class="aw-modal-card">
+            <h2 id="aw-confirm-modal-title" class="h5 fw-bold mb-2">@Title</h2>
+            <p class="mb-2">@Message</p>
+
+            @if (!string.IsNullOrWhiteSpace(SecondaryNote))
+            {
+                <p class="small text-danger mb-3">@SecondaryNote</p>
+            }
+
+            <div class="d-flex justify-content-end gap-2 mt-4">
+                <button type="button"
+                        class="btn btn-outline-secondary"
+                        disabled="@IsBusy"
+                        @onclick="OnCancel">
+                    Mégse
+                </button>
+                <button type="button"
+                        class="btn btn-danger"
+                        disabled="@IsBusy"
+                        @onclick="OnConfirm">
+                    @(IsBusy ? "Törlés folyamatban..." : ConfirmText)
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public bool IsVisible { get; set; }
+
+    [Parameter]
+    public string Title { get; set; } = "Törlés megerősítése";
+
+    [Parameter]
+    public string Message { get; set; } = string.Empty;
+
+    [Parameter]
+    public string? SecondaryNote { get; set; }
+
+    [Parameter]
+    public string ConfirmText { get; set; } = "Törlés";
+
+    [Parameter]
+    public bool IsBusy { get; set; }
+
+    [Parameter]
+    public EventCallback OnConfirm { get; set; }
+
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+}
