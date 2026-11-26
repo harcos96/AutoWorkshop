@@ -1,0 +1,62 @@
+@page "/customers/new"
+@inject IWorkshopApiClient ApiClient
+@inject NavigationManager Navigation
+
+<PageTitle>Új ügyfél – AutoWorkshop</PageTitle>
+
+<div class="aw-page-header">
+    <div>
+        <h1 class="aw-page-title">Új ügyfél felvétele</h1>
+        <p class="aw-page-subtitle">Adja meg az új ügyfél adatait a rendszerbe való rögzítéshez.</p>
+    </div>
+    <a class="btn btn-outline-secondary" href="customers">Vissza az ügyfelekhez</a>
+</div>
+
+<div class="aw-card" style="max-width: 680px;">
+    <CustomerForm Model="_model"
+                  SubmitText="Ügyfél létrehozása"
+                  CancelHref="customers"
+                  IsSubmitting="_isSubmitting"
+                  ErrorMessage="@_errorMessage"
+                  ErrorDetails="@_errorDetails"
+                  ServerValidationErrors="@_serverValidationErrors"
+                  OnClearError="ClearErrors"
+                  OnSubmit="HandleCreateAsync" />
+</div>
+
+@code {
+    private readonly CreateCustomerRequest _model = new();
+    private bool _isSubmitting;
+    private string? _errorMessage;
+    private IReadOnlyList<string>? _errorDetails;
+    private IReadOnlyDictionary<string, string[]>? _serverValidationErrors;
+
+    private async Task HandleCreateAsync(CreateCustomerRequest request)
+    {
+        _isSubmitting = true;
+        ClearErrors();
+
+        try
+        {
+            await ApiClient.CreateCustomerAsync(request);
+            Navigation.NavigateTo("customers");
+        }
+        catch (ApiException ex)
+        {
+            _errorMessage = ex.Message;
+            _errorDetails = ex.ValidationErrors.Count > 0 ? ex.GetAllErrorMessages() : null;
+            _serverValidationErrors = ex.ValidationErrors;
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+
+    private void ClearErrors()
+    {
+        _errorMessage = null;
+        _errorDetails = null;
+        _serverValidationErrors = null;
+    }
+}

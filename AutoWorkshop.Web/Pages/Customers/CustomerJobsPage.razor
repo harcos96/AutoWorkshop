@@ -1,0 +1,242 @@
+@page "/customers/{Id:int}/jobs"
+@inject IWorkshopApiClient ApiClient
+
+<PageTitle>Ügyfél munkái – AutoWorkshop</PageTitle>
+
+<div class="aw-page-header">
+    <div>
+        <h1 class="aw-page-title">Ügyfélhez tartozó munkák</h1>
+        <p class="aw-page-subtitle">
+            @if (_customer is not null)
+            {
+                <span>@_customer.FullName (#@_customer.Id) – @_jobs.Count rögzített munka</span>
+            }
+            else
+            {
+                <span>Ügyfélszám: #@Id</span>
+            }
+        </p>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-secondary" href="customers">Vissza az ügyfelekhez</a>
+        @if (_customer is not null)
+        {
+            <a class="btn btn-outline-primary" href="customers/@_customer.Id/edit">Ügyfél szerkesztése</a>
+            <a class="btn btn-warning fw-semibold text-dark" href="repair-jobs/new?customerId=@_customer.Id">
+                + Új munka ehhez az ügyfélhez
+            </a>
+        }
+    </div>
+</div>
+
+<AlertBanner Message="@_errorMessage"
+             Details="@_errorDetails"
+             Kind="AlertKind.Error"
+             OnDismiss="ClearError" />
+
+<AlertBanner Message="@_successMessage"
+             Kind="AlertKind.Success"
+             OnDismiss="ClearSuccess" />
+
+@if (_isLoading)
+{
+    <LoadingIndicator Message="Ügyfél és munkák betöltése..." />
+}
+else if (_customer is not null)
+{
+    <div class="aw-card mb-4">
+        <div class="row g-3">
+            <div class="col-md-4">
+                <div class="small text-muted">Ügyfél neve</div>
+                <div class="fw-semibold">@_customer.FullName (#@_customer.Id)</div>
+            </div>
+            <div class="col-md-4">
+                <div class="small text-muted">Lakcím</div>
+                <div>@_customer.Address</div>
+            </div>
+            <div class="col-md-4">
+                <div class="small text-muted">E-mail cím</div>
+                <div>
+                    <a href="mailto:@_customer.Email" class="text-decoration-none">@_customer.Email</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (_jobs.Count == 0)
+    {
+        <div class="aw-card text-center py-5">
+            <h2 class="h5 fw-bold mb-2">Ehhez az ügyfélhez még nem tartozik munka</h2>
+            <p class="text-muted mb-4">Rögzítsen új javítási munkát ehhez az ügyfélhez.</p>
+            <a class="btn btn-warning fw-semibold text-dark" href="repair-jobs/new?customerId=@_customer.Id">
+                + Új munka felvétele
+            </a>
+        </div>
+    }
+    else
+    {
+        <div class="aw-card p-0 overflow-hidden">
+            <div class="aw-table-wrap">
+                <table class="aw-table">
+                    <thead>
+                        <tr>
+                            <th>Azonosító</th>
+                            <th>Rendszám</th>
+                            <th>Évjárat</th>
+                            <th>Kategória</th>
+                            <th>Hibaleírás</th>
+                            <th>Súlyosság</th>
+                            <th>Állapot</th>
+                            <th>Becsült óra</th>
+                            <th class="text-end">Műveletek</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (RepairJobDto job in _jobs)
+                        {
+                            <tr>
+                                <td class="fw-semibold text-muted">#@job.Id</td>
+                                <td><span class="aw-plate">@job.LicensePlate</span></td>
+                                <td>@job.ManufactureYear</td>
+                                <td><CategoryBadge Category="job.Category" /></td>
+                                <td>
+                                    <div>@job.IssueDescription</div>
+                                    @if (!string.IsNullOrWhiteSpace(job.RepairLog))
+                                    {
+                                        <div class="small text-muted mt-1">
+                                            <strong>Napló:</strong> @job.RepairLog
+                                        </div>
+                                    }
+                                </td>
+                                <td class="text-nowrap">@job.Severity / 10</td>
+                                <td><StatusBadge Status="job.Status" /></td>
+                                <td class="aw-hours">@job.EstimatedHours.ToString("0.##") óra</td>
+                                <td class="text-end text-nowrap">
+                                    <div class="d-inline-flex gap-1">
+                                        <a class="btn btn-sm btn-outline-primary"
+                                           href="repair-jobs/@job.Id/edit">
+                                            Szerkesztés
+                                        </a>
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-danger"
+                                                @onclick="() => RequestDelete(job)">
+                                            Törlés
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+}
+
+<ConfirmDeleteModal IsVisible="@(_jobPendingDelete is not null)"
+                    Title="Munka törlése"
+                    Message="@DeleteConfirmationMessage"
+                    ConfirmText="Munka törlése"
+                    IsBusy="@_isDeleting"
+                    OnConfirm="ConfirmDeleteAsync"
+                    OnCancel="CancelDelete" />
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private CustomerDto? _customer;
+    private List<RepairJobDto> _jobs = [];
+    private bool _isLoading = true;
+    private bool _isDeleting;
+    private RepairJobDto? _jobPendingDelete;
+    private string? _errorMessage;
+    private IReadOnlyList<string>? _errorDetails;
+    private string? _successMessage;
+
+    private string DeleteConfirmationMessage => _jobPendingDelete is null
+        ? string.Empty
+        : $"Biztosan törölni szeretné a(z) #{_jobPendingDelete.Id} ({_jobPendingDelete.LicensePlate}) munkát?";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadDataAsync();
+    }
+
+    private async Task LoadDataAsync()
+    {
+        _isLoading = true;
+        ClearError();
+
+        try
+        {
+            _customer = await ApiClient.GetCustomerByIdAsync(Id);
+            IReadOnlyList<RepairJobDto> jobs = await ApiClient.GetCustomerRepairJobsAsync(Id);
+            _jobs = jobs.ToList();
+        }
+        catch (ApiException ex)
+        {
+            _customer = null;
+            _jobs = [];
+            _errorMessage = ex.Message;
+            _errorDetails = ex.ValidationErrors.Count > 0 ? ex.GetAllErrorMessages() : null;
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void RequestDelete(RepairJobDto job)
+    {
+        ClearSuccess();
+        _jobPendingDelete = job;
+    }
+
+    private void CancelDelete()
+    {
+        if (!_isDeleting)
+        {
+            _jobPendingDelete = null;
+        }
+    }
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (_jobPendingDelete is null || _isDeleting)
+        {
+            return;
+        }
+
+        RepairJobDto target = _jobPendingDelete;
+        _isDeleting = true;
+        ClearError();
+
+        try
+        {
+            await ApiClient.DeleteRepairJobAsync(target.Id);
+            _jobPendingDelete = null;
+            _successMessage = $"A(z) #{target.Id} ({target.LicensePlate}) munka sikeresen törölve.";
+            await LoadDataAsync();
+        }
+        catch (ApiException ex)
+        {
+            _jobPendingDelete = null;
+            _errorMessage = ex.Message;
+            _errorDetails = ex.ValidationErrors.Count > 0 ? ex.GetAllErrorMessages() : null;
+        }
+        finally
+        {
+            _isDeleting = false;
+        }
+    }
+
+    private void ClearError()
+    {
+        _errorMessage = null;
+        _errorDetails = null;
+    }
+
+    private void ClearSuccess() => _successMessage = null;
+}

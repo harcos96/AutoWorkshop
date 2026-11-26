@@ -1,0 +1,113 @@
+@page "/customers/{Id:int}/edit"
+@inject IWorkshopApiClient ApiClient
+@inject NavigationManager Navigation
+
+<PageTitle>Ügyfél szerkesztése – AutoWorkshop</PageTitle>
+
+<div class="aw-page-header">
+    <div>
+        <h1 class="aw-page-title">Ügyfél szerkesztése</h1>
+        <p class="aw-page-subtitle">Ügyfélszám: #@Id</p>
+    </div>
+    <a class="btn btn-outline-secondary" href="customers">Vissza az ügyfelekhez</a>
+</div>
+
+@if (_isLoading)
+{
+    <LoadingIndicator Message="Ügyfél adatainak betöltése..." />
+}
+else if (_loadFailed)
+{
+    <AlertBanner Message="@_errorMessage" Kind="AlertKind.Error" Dismissible="false" />
+    <a class="btn btn-outline-secondary" href="customers">Vissza az ügyfelekhez</a>
+}
+else
+{
+    <div class="aw-card" style="max-width: 680px;">
+        <CustomerForm Model="_model"
+                      SubmitText="Változtatások mentése"
+                      CancelHref="customers"
+                      IsSubmitting="_isSubmitting"
+                      ErrorMessage="@_errorMessage"
+                      ErrorDetails="@_errorDetails"
+                      ServerValidationErrors="@_serverValidationErrors"
+                      OnClearError="ClearErrors"
+                      OnSubmit="HandleUpdateAsync" />
+    </div>
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private CreateCustomerRequest _model = new();
+    private bool _isLoading = true;
+    private bool _loadFailed;
+    private bool _isSubmitting;
+    private string? _errorMessage;
+    private IReadOnlyList<string>? _errorDetails;
+    private IReadOnlyDictionary<string, string[]>? _serverValidationErrors;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _isLoading = true;
+        _loadFailed = false;
+        ClearErrors();
+
+        try
+        {
+            CustomerDto customer = await ApiClient.GetCustomerByIdAsync(Id);
+            _model = new CreateCustomerRequest
+            {
+                FullName = customer.FullName,
+                Address = customer.Address,
+                Email = customer.Email
+            };
+        }
+        catch (ApiException ex)
+        {
+            _loadFailed = true;
+            _errorMessage = ex.Message;
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task HandleUpdateAsync(CreateCustomerRequest formModel)
+    {
+        _isSubmitting = true;
+        ClearErrors();
+
+        try
+        {
+            UpdateCustomerRequest updateRequest = new()
+            {
+                FullName = formModel.FullName,
+                Address = formModel.Address,
+                Email = formModel.Email
+            };
+
+            await ApiClient.UpdateCustomerAsync(Id, updateRequest);
+            Navigation.NavigateTo("customers");
+        }
+        catch (ApiException ex)
+        {
+            _errorMessage = ex.Message;
+            _errorDetails = ex.ValidationErrors.Count > 0 ? ex.GetAllErrorMessages() : null;
+            _serverValidationErrors = ex.ValidationErrors;
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+
+    private void ClearErrors()
+    {
+        _errorMessage = null;
+        _errorDetails = null;
+        _serverValidationErrors = null;
+    }
+}

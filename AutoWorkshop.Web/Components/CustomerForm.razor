@@ -1,0 +1,135 @@
+@implements IDisposable
+
+<EditForm EditContext="_editContext" OnValidSubmit="HandleValidSubmitAsync">
+    <DataAnnotationsValidator />
+
+    <AlertBanner Message="@ErrorMessage"
+                 Details="@ErrorDetails"
+                 Kind="AlertKind.Error"
+                 OnDismiss="OnClearError" />
+
+    <div class="mb-3">
+        <label class="form-label" for="customer-full-name">Ügyfél neve</label>
+        <InputText id="customer-full-name"
+                   class="form-control"
+                   placeholder="pl. Kovács Péter"
+                   @bind-Value="Model.FullName" />
+        <ValidationMessage For="() => Model.FullName" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label" for="customer-address">Lakcím</label>
+        <InputText id="customer-address"
+                   class="form-control"
+                   placeholder="pl. 4024 Debrecen, Piac u. 12."
+                   @bind-Value="Model.Address" />
+        <ValidationMessage For="() => Model.Address" />
+    </div>
+
+    <div class="mb-4">
+        <label class="form-label" for="customer-email">E-mail cím</label>
+        <InputText id="customer-email"
+                   type="email"
+                   class="form-control"
+                   placeholder="pl. kovacs.peter@pelda.hu"
+                   @bind-Value="Model.Email" />
+        <ValidationMessage For="() => Model.Email" />
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+        <button type="submit"
+                class="btn btn-primary"
+                disabled="@IsSubmitting">
+            @(IsSubmitting ? "Mentés folyamatban..." : SubmitText)
+        </button>
+        <a class="btn btn-outline-secondary" href="@CancelHref">Mégse</a>
+    </div>
+</EditForm>
+
+@code {
+    private EditContext _editContext = default!;
+    private ValidationMessageStore _serverMessages = default!;
+    private CreateCustomerRequest? _boundModel;
+
+    [Parameter, EditorRequired]
+    public CreateCustomerRequest Model { get; set; } = new();
+
+    [Parameter]
+    public string SubmitText { get; set; } = "Mentés";
+
+    [Parameter]
+    public string CancelHref { get; set; } = "customers";
+
+    [Parameter]
+    public bool IsSubmitting { get; set; }
+
+    [Parameter]
+    public string? ErrorMessage { get; set; }
+
+    [Parameter]
+    public IReadOnlyList<string>? ErrorDetails { get; set; }
+
+    [Parameter]
+    public IReadOnlyDictionary<string, string[]>? ServerValidationErrors { get; set; }
+
+    [Parameter]
+    public EventCallback OnClearError { get; set; }
+
+    [Parameter]
+    public EventCallback<CreateCustomerRequest> OnSubmit { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(_boundModel, Model))
+        {
+            if (_editContext is not null)
+            {
+                _editContext.OnFieldChanged -= HandleFieldChanged;
+            }
+
+            _boundModel = Model;
+            _editContext = new EditContext(Model);
+            _serverMessages = new ValidationMessageStore(_editContext);
+            _editContext.OnFieldChanged += HandleFieldChanged;
+        }
+
+        ApplyServerValidationErrors();
+    }
+
+    public void Dispose()
+    {
+        if (_editContext is not null)
+        {
+            _editContext.OnFieldChanged -= HandleFieldChanged;
+        }
+    }
+
+    private void HandleFieldChanged(object? sender, FieldChangedEventArgs args)
+    {
+        _serverMessages.Clear(args.FieldIdentifier);
+        _editContext.NotifyValidationStateChanged();
+    }
+
+    private void ApplyServerValidationErrors()
+    {
+        _serverMessages.Clear();
+
+        if (ServerValidationErrors is { Count: > 0 })
+        {
+            foreach (KeyValuePair<string, string[]> pair in ServerValidationErrors)
+            {
+                FieldIdentifier field = _editContext.Field(pair.Key);
+                _serverMessages.Add(field, pair.Value);
+            }
+        }
+
+        _editContext.NotifyValidationStateChanged();
+    }
+
+    private async Task HandleValidSubmitAsync()
+    {
+        _serverMessages.Clear();
+        _editContext.NotifyValidationStateChanged();
+        await OnSubmit.InvokeAsync(Model);
+    }
+}
