@@ -128,6 +128,33 @@ public sealed class ContractValidationTests
         // Assert
         Assert.Equal(ValidationResult.Success, result);
         Assert.True(LicensePlateRules.IsValid(input));
+        Assert.True(LicensePlateRules.IsClassicFormat(input));
+        Assert.False(LicensePlateRules.IsModernFormat(input));
+        Assert.Equal(expectedNormalized, normalized);
+    }
+
+    [Theory]
+    [InlineData("AA BB-123", "AA BB-123")]
+    [InlineData("AE CD-987", "AE CD-987")]
+    [InlineData("  AA   BB-123  ", "AA BB-123")]
+    [InlineData("  ZZ\tYY-000  ", "ZZ YY-000")]
+    public void ValidModern2022Plates_LicensePlateRulesAndAttribute_SucceedAndNormalize(
+        string input,
+        string expectedNormalized)
+    {
+        // Arrange
+        LicensePlateAttribute attribute = new();
+        ValidationContext context = CreateValidationContext(input, "LicensePlate");
+
+        // Act
+        ValidationResult? result = attribute.GetValidationResult(input, context);
+        string normalized = LicensePlateRules.Normalize(input);
+
+        // Assert
+        Assert.Equal(ValidationResult.Success, result);
+        Assert.True(LicensePlateRules.IsValid(input));
+        Assert.True(LicensePlateRules.IsModernFormat(input));
+        Assert.False(LicensePlateRules.IsClassicFormat(input));
         Assert.Equal(expectedNormalized, normalized);
     }
 
@@ -136,13 +163,20 @@ public sealed class ContractValidationTests
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("abc-123")]
+    [InlineData("aa bb-123")]
     [InlineData("AB-123")]
     [InlineData("ABCD-123")]
     [InlineData("ABC-12")]
     [InlineData("ABC-1234")]
     [InlineData("ABC123")]
     [InlineData("123-ABC")]
-    [InlineData("AA BB-123")]
+    [InlineData("AABB-123")]
+    [InlineData("AA-BB-123")]
+    [InlineData("A BB-123")]
+    [InlineData("AA B-123")]
+    [InlineData("AA BB-12")]
+    [InlineData("AA BB-1234")]
+    [InlineData("12 AB-123")]
     public void InvalidPlates_LicensePlateAttribute_ReturnsValidationError(string? plate)
     {
         // Arrange

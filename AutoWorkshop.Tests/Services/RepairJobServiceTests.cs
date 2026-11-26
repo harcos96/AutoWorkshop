@@ -527,4 +527,71 @@ public sealed class RepairJobServiceTests
         await Assert.ThrowsAsync<EntityNotFoundException>(() => sut.DeleteAsync(999));
         await _repairJobRepository.DidNotReceive().DeleteAsync(Arg.Any<RepairJob>(), Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task ModernHungarianLicensePlate_CreateAsync_NormalizesWhitespaceAndPersistsJob()
+    {
+        // Arrange
+        Customer customer = CreateCustomer(id: 4, fullName: "Varga Zoltán");
+        _customerRepository.GetByIdAsync(4, Arg.Any<CancellationToken>()).Returns(customer);
+        _repairJobRepository.AddAsync(Arg.Any<RepairJob>(), Arg.Any<CancellationToken>())
+            .Returns(callInfo =>
+            {
+                RepairJob entity = callInfo.Arg<RepairJob>();
+                entity.Id = 55;
+                return entity;
+            });
+        _repairJobRepository.CountActiveAsync(Arg.Any<CancellationToken>()).Returns(1);
+        _workHourEstimator.Estimate(RepairCategory.Engine, 2023, 5, 1).Returns(2.40m);
+
+        CreateRepairJobRequest request = new()
+        {
+            CustomerId = 4,
+            LicensePlate = "  AA   BB-456  ",
+            ManufactureYear = 2023,
+            Category = RepairCategory.Engine,
+            IssueDescription = "Időszakos vezérlés ellenőrzés.",
+            Severity = 5
+        };
+        RepairJobService sut = CreateSut();
+
+        // Act
+        RepairJobDto result = await sut.CreateAsync(request);
+
+        // Assert
+        Assert.Equal("AA BB-456", result.LicensePlate);
+        await _repairJobRepository.Received(1).AddAsync(
+            Arg.Is<RepairJob>(j => j.LicensePlate == "AA BB-456"),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ModernHungarianLicensePlate_UpdateAsync_NormalizesAndPersistsNewPlateFormat()
+    {
+        // Arrange
+        RepairJob existing = CreateJob(id: 60, status: RepairStatus.Registered);
+        _repairJobRepository.GetByIdAsync(60, Arg.Any<CancellationToken>()).Returns(existing);
+        _repairJobRepository.CountActiveAsync(Arg.Any<CancellationToken>()).Returns(2);
+        _workHourEstimator.Estimate(RepairCategory.Brakes, 2024, 4, 2).Returns(0.96m);
+
+        UpdateRepairJobRequest request = new()
+        {
+            CustomerId = 1,
+            LicensePlate = "  AE  CD-789 ",
+            ManufactureYear = 2024,
+            Category = RepairCategory.Brakes,
+            IssueDescription = "Fékfolyadék csere.",
+            Severity = 4,
+            Status = RepairStatus.InProgress
+        };
+        RepairJobService sut = CreateSut();
+
+        // Act
+        RepairJobDto result = await sut.UpdateAsync(60, request);
+
+        // Assert
+        Assert.Equal("AE CD-789", result.LicensePlate);
+        Assert.Equal("AE CD-789", existing.LicensePlate);
+        await _repairJobRepository.Received(1).UpdateAsync(existing, Arg.Any<CancellationToken>());
+    }
 }

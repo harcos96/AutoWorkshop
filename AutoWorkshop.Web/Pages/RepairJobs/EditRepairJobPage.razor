@@ -80,7 +80,7 @@ else
                     <label class="form-label" for="edit-job-plate">Gépjármű rendszáma</label>
                     <InputText id="edit-job-plate"
                                class="form-control"
-                               placeholder="ABC-123"
+                               placeholder="ABC-123 vagy AA BB-123"
                                @bind-Value="_model.LicensePlate" />
                     <div class="form-text">Formátum: @LicensePlateRules.FormatDescription</div>
                     <ValidationMessage For="() => _model.LicensePlate" />

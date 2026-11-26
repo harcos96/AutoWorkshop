@@ -3,23 +3,50 @@ using System.Text.RegularExpressions;
 namespace AutoWorkshop.Contracts.Validation;
 
 /// <summary>
-/// Centralizes license plate format validation and normalization rules so additional
-/// regional formats can be plugged in cleanly without modifying domain services or UI forms.
+/// Centralizes Hungarian license plate format validation and normalization rules,
+/// supporting both classic (<c>XXX-YYY</c>) and modern 2022+ (<c>XX XX-YYY</c>) plates.
 /// </summary>
 public static partial class LicensePlateRules
 {
-    public const string FormatDescription = "XXX-YYY (pl. ABC-123)";
+    public const string FormatDescription = "XXX-YYY (pl. ABC-123) vagy XX XX-YYY (pl. AA BB-123)";
 
     public const string ValidationErrorMessage =
-        "A rendszám formátuma nem megfelelő. Elvárt formátum: XXX-YYY (pl. ABC-123).";
+        "A rendszám formátuma nem megfelelő. Elvárt formátum: XXX-YYY (pl. ABC-123) vagy XX XX-YYY (pl. AA BB-123).";
 
     [GeneratedRegex("^[A-Z]{3}-[0-9]{3}$", RegexOptions.CultureInvariant)]
     private static partial Regex ClassicHungarianPlateRegex();
 
+    [GeneratedRegex("^[A-Z]{2} [A-Z]{2}-[0-9]{3}$", RegexOptions.CultureInvariant)]
+    private static partial Regex ModernHungarianPlateRegex();
+
+    [GeneratedRegex("\\s+", RegexOptions.CultureInvariant)]
+    private static partial Regex MultipleWhitespaceRegex();
+
     public static string Normalize(string licensePlate)
     {
         ArgumentNullException.ThrowIfNull(licensePlate);
-        return licensePlate.Trim();
+        string trimmed = licensePlate.Trim();
+        return MultipleWhitespaceRegex().Replace(trimmed, " ");
+    }
+
+    public static bool IsClassicFormat(string? licensePlate)
+    {
+        if (string.IsNullOrWhiteSpace(licensePlate))
+        {
+            return false;
+        }
+
+        return ClassicHungarianPlateRegex().IsMatch(Normalize(licensePlate));
+    }
+
+    public static bool IsModernFormat(string? licensePlate)
+    {
+        if (string.IsNullOrWhiteSpace(licensePlate))
+        {
+            return false;
+        }
+
+        return ModernHungarianPlateRegex().IsMatch(Normalize(licensePlate));
     }
 
     public static bool IsValid(string? licensePlate)
@@ -30,6 +57,7 @@ public static partial class LicensePlateRules
         }
 
         string normalized = Normalize(licensePlate);
-        return ClassicHungarianPlateRegex().IsMatch(normalized);
+        return ClassicHungarianPlateRegex().IsMatch(normalized)
+            || ModernHungarianPlateRegex().IsMatch(normalized);
     }
 }
