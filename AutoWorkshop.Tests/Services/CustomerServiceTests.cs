@@ -29,6 +29,19 @@ public sealed class CustomerServiceTests
     }
 
     [Fact]
+    public void NullLogger_Constructor_ThrowsArgumentNullException()
+    {
+        // Arrange
+        ILogger<CustomerService>? logger = null;
+
+        // Act
+        Action act = () => _ = new CustomerService(_customerRepository, logger!);
+
+        // Assert
+        Assert.Throws<ArgumentNullException>(act);
+    }
+
+    [Fact]
     public async Task ExistingCustomers_GetAllAsync_ReturnsMappedDtos()
     {
         // Arrange
@@ -94,6 +107,7 @@ public sealed class CustomerServiceTests
 
         // Assert
         Assert.Equal(new CustomerDto(7, "Szabó Gábor", "6720 Szeged, Kárász u. 8.", "szabo.gabor@pelda.hu"), result);
+        await _customerRepository.Received(1).GetByIdAsync(7, true, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -103,8 +117,10 @@ public sealed class CustomerServiceTests
         _customerRepository.GetByIdAsync(99, true, Arg.Any<CancellationToken>()).Returns((Customer?)null);
         CustomerService sut = CreateSut();
 
-        // Act & Assert
+        // Act
         EntityNotFoundException ex = await Assert.ThrowsAsync<EntityNotFoundException>(() => sut.GetByIdAsync(99));
+
+        // Assert
         Assert.Equal(99, ex.EntityId);
     }
 
@@ -114,8 +130,11 @@ public sealed class CustomerServiceTests
         // Arrange
         CustomerService sut = CreateSut();
 
-        // Act & Assert
-        await Assert.ThrowsAsync<ArgumentNullException>(() => sut.CreateAsync(null!));
+        // Act
+        Func<Task> act = () => sut.CreateAsync(null!);
+
+        // Assert
+        await Assert.ThrowsAsync<ArgumentNullException>(act);
     }
 
     [Fact]
@@ -150,6 +169,64 @@ public sealed class CustomerServiceTests
                 c.Address == "4032 Debrecen, Egyetem tér 1." &&
                 c.Email == "toth.bence@pelda.hu"),
             Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ExactUpperLengthBoundaries_CreateAsync_Succeeds()
+    {
+        // Arrange
+        string maxFullName = new('A', 200);
+        string maxAddress = new('B', 300);
+        string maxEmail = new string('c', 245) + "@pelda.hu"; // 245 + 9 = 254
+
+        CreateCustomerRequest request = new()
+        {
+            FullName = maxFullName,
+            Address = maxAddress,
+            Email = maxEmail
+        };
+
+        _customerRepository.AddAsync(Arg.Any<Customer>(), Arg.Any<CancellationToken>())
+            .Returns(callInfo =>
+            {
+                Customer customer = callInfo.Arg<Customer>();
+                customer.Id = 50;
+                return customer;
+            });
+
+        CustomerService sut = CreateSut();
+
+        // Act
+        CustomerDto result = await sut.CreateAsync(request);
+
+        // Assert
+        Assert.Equal(200, result.FullName.Length);
+        Assert.Equal(300, result.Address.Length);
+        Assert.Equal(254, result.Email.Length);
+        await _customerRepository.Received(1).AddAsync(Arg.Any<Customer>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task NullStringFields_CreateAsync_ThrowsDomainValidationExceptionAndSkipsRepository()
+    {
+        // Arrange
+        CreateCustomerRequest request = new()
+        {
+            FullName = null!,
+            Address = null!,
+            Email = null!
+        };
+        CustomerService sut = CreateSut();
+
+        // Act
+        DomainValidationException ex = await Assert.ThrowsAsync<DomainValidationException>(
+            () => sut.CreateAsync(request));
+
+        // Assert
+        Assert.Contains(nameof(Customer.FullName), ex.Errors.Keys);
+        Assert.Contains(nameof(Customer.Address), ex.Errors.Keys);
+        Assert.Contains(nameof(Customer.Email), ex.Errors.Keys);
+        await _customerRepository.DidNotReceive().AddAsync(Arg.Any<Customer>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -229,8 +306,11 @@ public sealed class CustomerServiceTests
         // Arrange
         CustomerService sut = CreateSut();
 
-        // Act & Assert
-        await Assert.ThrowsAsync<ArgumentNullException>(() => sut.UpdateAsync(1, null!));
+        // Act
+        Func<Task> act = () => sut.UpdateAsync(1, null!);
+
+        // Assert
+        await Assert.ThrowsAsync<ArgumentNullException>(act);
     }
 
     [Fact]
@@ -275,8 +355,12 @@ public sealed class CustomerServiceTests
         };
         CustomerService sut = CreateSut();
 
-        // Act & Assert
-        await Assert.ThrowsAsync<EntityNotFoundException>(() => sut.UpdateAsync(123, request));
+        // Act
+        EntityNotFoundException ex = await Assert.ThrowsAsync<EntityNotFoundException>(
+            () => sut.UpdateAsync(123, request));
+
+        // Assert
+        Assert.Equal(123, ex.EntityId);
         await _customerRepository.DidNotReceive().UpdateAsync(Arg.Any<Customer>(), Arg.Any<CancellationToken>());
     }
 
@@ -331,8 +415,11 @@ public sealed class CustomerServiceTests
         _customerRepository.GetByIdAsync(404, false, Arg.Any<CancellationToken>()).Returns((Customer?)null);
         CustomerService sut = CreateSut();
 
-        // Act & Assert
-        await Assert.ThrowsAsync<EntityNotFoundException>(() => sut.DeleteAsync(404));
+        // Act
+        EntityNotFoundException ex = await Assert.ThrowsAsync<EntityNotFoundException>(() => sut.DeleteAsync(404));
+
+        // Assert
+        Assert.Equal(404, ex.EntityId);
         await _customerRepository.DidNotReceive().DeleteAsync(Arg.Any<Customer>(), Arg.Any<CancellationToken>());
     }
 }

@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using AutoWorkshop.Contracts.Customers;
 using AutoWorkshop.Contracts.Enums;
 using AutoWorkshop.Contracts.RepairJobs;
@@ -10,6 +12,15 @@ namespace AutoWorkshop.Tests.Validation;
 public sealed class ContractValidationTests
 {
     private const int ReferenceYear = 2026;
+
+    private static readonly JsonSerializerOptions WebJsonOptions = CreateWebJsonOptions();
+
+    private static JsonSerializerOptions CreateWebJsonOptions()
+    {
+        JsonSerializerOptions options = new(JsonSerializerDefaults.Web);
+        options.Converters.Add(new JsonStringEnumConverter());
+        return options;
+    }
 
     private static ValidationContext CreateValidationContext(object instance, string? memberName = null)
     {
@@ -109,6 +120,10 @@ public sealed class ContractValidationTests
     [InlineData("a b@pelda.hu")]
     [InlineData("Teszt <a@pelda.hu>")]
     [InlineData("user@domain.c")]
+    [InlineData("user@-pelda.hu")]
+    [InlineData("user@pelda.hu-")]
+    [InlineData("user@pelda.123")]
+    [InlineData("a@b@pelda.hu")]
     public void InvalidEmails_ValidEmailAttribute_ReturnsValidationError(string email)
     {
         // Arrange
@@ -122,6 +137,34 @@ public sealed class ContractValidationTests
         Assert.NotNull(result);
         Assert.Contains("Email", result.MemberNames);
         Assert.False(ValidEmailAttribute.IsValidEmail(email));
+    }
+
+    [Fact]
+    public void NonStringValue_ValidEmailAttribute_ReturnsValidationError()
+    {
+        // Arrange
+        ValidEmailAttribute attribute = new();
+        ValidationContext context = CreateValidationContext(new object(), "Email");
+
+        // Act
+        ValidationResult? result = attribute.GetValidationResult(12345, context);
+
+        // Assert
+        Assert.NotNull(result);
+        Assert.Contains("Email", result.MemberNames);
+    }
+
+    [Fact]
+    public void NullPlate_LicensePlateRulesNormalize_ThrowsArgumentNullException()
+    {
+        // Arrange
+        string? plate = null;
+
+        // Act
+        Action act = () => _ = LicensePlateRules.Normalize(plate!);
+
+        // Assert
+        Assert.Throws<ArgumentNullException>(act);
     }
 
     [Theory]
@@ -188,6 +231,8 @@ public sealed class ContractValidationTests
         // Assert
         Assert.Equal(ValidationResult.Success, result);
         Assert.False(LicensePlateRules.IsValid(plate));
+        Assert.False(LicensePlateRules.IsClassicFormat(plate));
+        Assert.False(LicensePlateRules.IsModernFormat(plate));
     }
 
     [Theory]
@@ -207,8 +252,13 @@ public sealed class ContractValidationTests
     [InlineData("AA BB-1234")]
     [InlineData("12 AB-123")]
     [InlineData("AA\tBB-123")]
+    [InlineData("AA\rBB-123")]
     [InlineData("AA\nBB-123")]
+    [InlineData("AA\u00A0BB-123")]
+    [InlineData("\tABC-123")]
     [InlineData("  ZZ\tYY-000  ")]
+    [InlineData("ÁBC-123")]
+    [InlineData("ÁA BB-123")]
     public void InvalidPlates_LicensePlateAttribute_ReturnsValidationError(string plate)
     {
         // Arrange
@@ -222,6 +272,8 @@ public sealed class ContractValidationTests
         Assert.NotNull(result);
         Assert.Contains("LicensePlate", result.MemberNames);
         Assert.False(LicensePlateRules.IsValid(plate));
+        Assert.False(LicensePlateRules.IsClassicFormat(plate));
+        Assert.False(LicensePlateRules.IsModernFormat(plate));
     }
 
     [Theory]
@@ -261,35 +313,103 @@ public sealed class ContractValidationTests
         Assert.Contains("ManufactureYear", result.MemberNames);
     }
 
+    [Fact]
+    public void NoTimeProviderInContext_ManufactureYearAttribute_FallsBackToSystemTimeProvider()
+    {
+        // Arrange
+        ManufactureYearAttribute attribute = new();
+        int currentSystemYear = TimeProvider.System.GetUtcNow().Year;
+        ValidationContext context = new(currentSystemYear) { MemberName = "ManufactureYear" };
+
+        // Act
+        ValidationResult? validResult = attribute.GetValidationResult(currentSystemYear, context);
+        ValidationResult? futureResult = attribute.GetValidationResult(currentSystemYear + 1, context);
+
+        // Assert
+        Assert.Equal(ValidationResult.Success, validResult);
+        Assert.NotNull(futureResult);
+        Assert.True(ManufactureYearAttribute.IsValidYear(currentSystemYear));
+        Assert.False(ManufactureYearAttribute.IsValidYear(currentSystemYear + 1));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("2020")]
+    public void NonIntegerValue_ManufactureYearAttribute_ReturnsValidationError(object? invalidValue)
+    {
+        // Arrange
+        ManufactureYearAttribute attribute = new();
+        ValidationContext context = CreateValidationContext(new object(), "ManufactureYear");
+
+        // Act
+        ValidationResult? result = attribute.GetValidationResult(invalidValue, context);
+
+        // Assert
+        Assert.NotNull(result);
+        Assert.Contains("ManufactureYear", result.MemberNames);
+    }
+
     [Theory]
     [InlineData(RepairCategory.Bodywork, "Karosszéria")]
     [InlineData(RepairCategory.Engine, "Motor")]
     [InlineData(RepairCategory.Suspension, "Futómű")]
     [InlineData(RepairCategory.Brakes, "Fékberendezés")]
-    public void RepairCategory_ToDisplayName_ReturnsExpectedHungarianLabel(
+    public void DefinedCategory_ToDisplayName_ReturnsExpectedHungarianLabel(
         RepairCategory category,
         string expectedLabel)
     {
+        // Arrange
+        RepairCategory value = category;
+
         // Act
-        string label = category.ToDisplayName();
+        string label = value.ToDisplayName();
 
         // Assert
         Assert.Equal(expectedLabel, label);
+    }
+
+    [Fact]
+    public void UndefinedCategory_ToDisplayName_ThrowsArgumentOutOfRangeException()
+    {
+        // Arrange
+        RepairCategory invalidCategory = (RepairCategory)99;
+
+        // Act
+        Action act = () => _ = invalidCategory.ToDisplayName();
+
+        // Assert
+        Assert.Throws<ArgumentOutOfRangeException>(act);
     }
 
     [Theory]
     [InlineData(RepairStatus.Registered, "Felvett Munka")]
     [InlineData(RepairStatus.InProgress, "Elvégzés alatt")]
     [InlineData(RepairStatus.Completed, "Befejezett")]
-    public void RepairStatus_ToDisplayName_ReturnsExpectedHungarianLabel(
+    public void DefinedStatus_ToDisplayName_ReturnsExpectedHungarianLabel(
         RepairStatus status,
         string expectedLabel)
     {
+        // Arrange
+        RepairStatus value = status;
+
         // Act
-        string label = status.ToDisplayName();
+        string label = value.ToDisplayName();
 
         // Assert
         Assert.Equal(expectedLabel, label);
+    }
+
+    [Fact]
+    public void UndefinedStatus_ToDisplayName_ThrowsArgumentOutOfRangeException()
+    {
+        // Arrange
+        RepairStatus invalidStatus = (RepairStatus)99;
+
+        // Act
+        Action act = () => _ = invalidStatus.ToDisplayName();
+
+        // Assert
+        Assert.Throws<ArgumentOutOfRangeException>(act);
     }
 
     [Theory]
@@ -303,35 +423,68 @@ public sealed class ContractValidationTests
     [InlineData(RepairStatus.Completed, RepairStatus.InProgress, false)]
     [InlineData(RepairStatus.Completed, RepairStatus.Registered, false)]
     [InlineData(RepairStatus.Registered, (RepairStatus)99, false)]
+    [InlineData((RepairStatus)99, RepairStatus.Completed, false)]
     public void StatusTransitionMatrix_CanTransitionTo_EnforcesForwardOnlyWorkflow(
         RepairStatus current,
         RepairStatus target,
         bool expectedAllowed)
     {
+        // Arrange
+        RepairStatus fromStatus = current;
+
         // Act
-        bool allowed = current.CanTransitionTo(target);
+        bool allowed = fromStatus.CanTransitionTo(target);
+
+        // Assert
+        Assert.Equal(expectedAllowed, allowed);
+    }
+
+    [Theory]
+    [InlineData(RepairStatus.Registered, new[] { RepairStatus.Registered, RepairStatus.InProgress, RepairStatus.Completed })]
+    [InlineData(RepairStatus.InProgress, new[] { RepairStatus.InProgress, RepairStatus.Completed })]
+    [InlineData(RepairStatus.Completed, new[] { RepairStatus.Completed })]
+    public void DefinedStatus_GetAllowedStatuses_ReturnsExpectedForwardStatuses(
+        RepairStatus status,
+        RepairStatus[] expectedAllowed)
+    {
+        // Arrange
+        RepairStatus current = status;
+
+        // Act
+        IReadOnlyList<RepairStatus> allowed = current.GetAllowedStatuses();
 
         // Assert
         Assert.Equal(expectedAllowed, allowed);
     }
 
     [Fact]
-    public void EachStatus_GetAllowedStatusesAndIsActive_ReturnsExpectedValues()
+    public void UndefinedStatus_GetAllowedStatuses_ThrowsArgumentOutOfRangeException()
     {
-        // Act & Assert
-        Assert.Equal(
-            [RepairStatus.Registered, RepairStatus.InProgress, RepairStatus.Completed],
-            RepairStatus.Registered.GetAllowedStatuses());
-        Assert.Equal(
-            [RepairStatus.InProgress, RepairStatus.Completed],
-            RepairStatus.InProgress.GetAllowedStatuses());
-        Assert.Equal(
-            [RepairStatus.Completed],
-            RepairStatus.Completed.GetAllowedStatuses());
+        // Arrange
+        RepairStatus invalidStatus = (RepairStatus)99;
 
-        Assert.True(RepairStatus.Registered.IsActive());
-        Assert.True(RepairStatus.InProgress.IsActive());
-        Assert.False(RepairStatus.Completed.IsActive());
+        // Act
+        Action act = () => _ = invalidStatus.GetAllowedStatuses();
+
+        // Assert
+        Assert.Throws<ArgumentOutOfRangeException>(act);
+    }
+
+    [Theory]
+    [InlineData(RepairStatus.Registered, true)]
+    [InlineData(RepairStatus.InProgress, true)]
+    [InlineData(RepairStatus.Completed, false)]
+    [InlineData((RepairStatus)99, false)]
+    public void RepairStatusValue_IsActive_ReturnsExpectedFlag(RepairStatus status, bool expectedActive)
+    {
+        // Arrange
+        RepairStatus value = status;
+
+        // Act
+        bool isActive = value.IsActive();
+
+        // Assert
+        Assert.Equal(expectedActive, isActive);
     }
 
     [Fact]
@@ -354,6 +507,26 @@ public sealed class ContractValidationTests
     }
 
     [Fact]
+    public void EmptyEmailCreateCustomerRequest_ValidateModel_ReportsSingleErrorWithoutDuplicates()
+    {
+        // Arrange
+        CreateCustomerRequest request = new()
+        {
+            FullName = "Szabó Anna",
+            Address = "4024 Debrecen, Piac u. 10.",
+            Email = "   "
+        };
+
+        // Act
+        (bool isValid, List<ValidationResult> results) = ValidateModel(request);
+
+        // Assert
+        Assert.False(isValid);
+        ValidationResult emailError = Assert.Single(results, r => r.MemberNames.Contains(nameof(CreateCustomerRequest.Email)));
+        Assert.Equal("Az e-mail cím megadása kötelező.", emailError.ErrorMessage);
+    }
+
+    [Fact]
     public void WhitespaceAndInvalidEmailCreateCustomerRequest_ValidateModel_ReportsAllFieldErrors()
     {
         // Arrange
@@ -372,6 +545,154 @@ public sealed class ContractValidationTests
         Assert.Contains(results, r => r.MemberNames.Contains(nameof(CreateCustomerRequest.FullName)));
         Assert.Contains(results, r => r.MemberNames.Contains(nameof(CreateCustomerRequest.Address)));
         Assert.Contains(results, r => r.MemberNames.Contains(nameof(CreateCustomerRequest.Email)));
+    }
+
+    [Fact]
+    public void ValidUpdateCustomerRequest_ValidateModel_Succeeds()
+    {
+        // Arrange
+        UpdateCustomerRequest request = new()
+        {
+            FullName = "Nagy Eszter",
+            Address = "1051 Budapest, Sas u. 4.",
+            Email = "nagy.eszter@pelda.hu"
+        };
+
+        // Act
+        (bool isValid, List<ValidationResult> results) = ValidateModel(request);
+
+        // Assert
+        Assert.True(isValid);
+        Assert.Empty(results);
+    }
+
+    [Fact]
+    public void InvalidUpdateCustomerRequest_ValidateModel_ReportsAllFieldErrors()
+    {
+        // Arrange
+        UpdateCustomerRequest request = new()
+        {
+            FullName = new string('A', 201),
+            Address = "   ",
+            Email = "nem-email"
+        };
+
+        // Act
+        (bool isValid, List<ValidationResult> results) = ValidateModel(request);
+
+        // Assert
+        Assert.False(isValid);
+        Assert.Contains(results, r => r.MemberNames.Contains(nameof(UpdateCustomerRequest.FullName)));
+        Assert.Contains(results, r => r.MemberNames.Contains(nameof(UpdateCustomerRequest.Address)));
+        Assert.Contains(results, r => r.MemberNames.Contains(nameof(UpdateCustomerRequest.Email)));
+    }
+
+    [Theory]
+    [InlineData("ABC-123")]
+    [InlineData("AA BB-456")]
+    public void ValidCreateRepairJobRequest_ValidateModel_Succeeds(string licensePlate)
+    {
+        // Arrange
+        CreateRepairJobRequest request = new()
+        {
+            CustomerId = 1,
+            LicensePlate = licensePlate,
+            ManufactureYear = 2021,
+            Category = RepairCategory.Engine,
+            IssueDescription = "Motor olajcsere.",
+            Severity = 5,
+            RepairLog = null
+        };
+
+        // Act
+        (bool isValid, List<ValidationResult> results) = ValidateModel(request);
+
+        // Assert
+        Assert.True(isValid);
+        Assert.Empty(results);
+    }
+
+    [Fact]
+    public void InvalidCreateRepairJobRequest_ValidateModel_ReportsAllPropertyErrors()
+    {
+        // Arrange
+        CreateRepairJobRequest request = new()
+        {
+            CustomerId = 0,
+            LicensePlate = "abc-123",
+            ManufactureYear = ReferenceYear + 1,
+            Category = (RepairCategory)99,
+            IssueDescription = "   ",
+            Severity = 11,
+            RepairLog = new string('R', 2001)
+        };
+
+        // Act
+        (bool isValid, List<ValidationResult> results) = ValidateModel(request);
+
+        // Assert
+        Assert.False(isValid);
+        Assert.Contains(results, r => r.MemberNames.Contains(nameof(CreateRepairJobRequest.CustomerId)));
+        Assert.Contains(results, r => r.MemberNames.Contains(nameof(CreateRepairJobRequest.LicensePlate)));
+        Assert.Contains(results, r => r.MemberNames.Contains(nameof(CreateRepairJobRequest.ManufactureYear)));
+        Assert.Contains(results, r => r.MemberNames.Contains(nameof(CreateRepairJobRequest.Category)));
+        Assert.Contains(results, r => r.MemberNames.Contains(nameof(CreateRepairJobRequest.IssueDescription)));
+        Assert.Contains(results, r => r.MemberNames.Contains(nameof(CreateRepairJobRequest.Severity)));
+        Assert.Contains(results, r => r.MemberNames.Contains(nameof(CreateRepairJobRequest.RepairLog)));
+    }
+
+    [Fact]
+    public void EmptyPlateCreateRepairJobRequest_ValidateModel_ReportsSingleErrorWithoutDuplicates()
+    {
+        // Arrange
+        CreateRepairJobRequest request = new()
+        {
+            CustomerId = 1,
+            LicensePlate = "   ",
+            ManufactureYear = 2020,
+            Category = RepairCategory.Brakes,
+            IssueDescription = "Fékbetét csere.",
+            Severity = 5
+        };
+
+        // Act
+        (bool isValid, List<ValidationResult> results) = ValidateModel(request);
+
+        // Assert
+        Assert.False(isValid);
+        ValidationResult plateError = Assert.Single(results, r => r.MemberNames.Contains(nameof(CreateRepairJobRequest.LicensePlate)));
+        Assert.Equal("A rendszám megadása kötelező.", plateError.ErrorMessage);
+    }
+
+    [Fact]
+    public void InvalidAllPropertiesUpdateRepairJobRequest_ValidateModel_ReportsAllPropertyErrors()
+    {
+        // Arrange
+        UpdateRepairJobRequest request = new()
+        {
+            CustomerId = 0,
+            LicensePlate = "AA\tBB-123",
+            ManufactureYear = 1850,
+            Category = (RepairCategory)99,
+            IssueDescription = "   ",
+            Severity = 0,
+            RepairLog = new string('L', 2001),
+            Status = (RepairStatus)99
+        };
+
+        // Act
+        (bool isValid, List<ValidationResult> results) = ValidateModel(request);
+
+        // Assert
+        Assert.False(isValid);
+        Assert.Contains(results, r => r.MemberNames.Contains(nameof(UpdateRepairJobRequest.CustomerId)));
+        Assert.Contains(results, r => r.MemberNames.Contains(nameof(UpdateRepairJobRequest.LicensePlate)));
+        Assert.Contains(results, r => r.MemberNames.Contains(nameof(UpdateRepairJobRequest.ManufactureYear)));
+        Assert.Contains(results, r => r.MemberNames.Contains(nameof(UpdateRepairJobRequest.Category)));
+        Assert.Contains(results, r => r.MemberNames.Contains(nameof(UpdateRepairJobRequest.IssueDescription)));
+        Assert.Contains(results, r => r.MemberNames.Contains(nameof(UpdateRepairJobRequest.Severity)));
+        Assert.Contains(results, r => r.MemberNames.Contains(nameof(UpdateRepairJobRequest.RepairLog)));
+        Assert.Contains(results, r => r.MemberNames.Contains(nameof(UpdateRepairJobRequest.Status)));
     }
 
     [Theory]
@@ -456,6 +777,45 @@ public sealed class ContractValidationTests
     }
 
     [Theory]
+    [InlineData(RepairStatus.Registered)]
+    [InlineData(RepairStatus.InProgress)]
+    public void NonCompletedUpdateStatusRequestWithoutLog_ValidateModel_Succeeds(RepairStatus status)
+    {
+        // Arrange
+        UpdateRepairJobStatusRequest request = new()
+        {
+            Status = status,
+            RepairLog = null
+        };
+
+        // Act
+        (bool isValid, List<ValidationResult> results) = ValidateModel(request);
+
+        // Assert
+        Assert.True(isValid);
+        Assert.Empty(results);
+    }
+
+    [Fact]
+    public void InvalidStatusAndTooLongLogUpdateStatusRequest_ValidateModel_ReportsBothErrors()
+    {
+        // Arrange
+        UpdateRepairJobStatusRequest request = new()
+        {
+            Status = (RepairStatus)99,
+            RepairLog = new string('N', 2001)
+        };
+
+        // Act
+        (bool isValid, List<ValidationResult> results) = ValidateModel(request);
+
+        // Assert
+        Assert.False(isValid);
+        Assert.Contains(results, r => r.MemberNames.Contains(nameof(UpdateRepairJobStatusRequest.Status)));
+        Assert.Contains(results, r => r.MemberNames.Contains(nameof(UpdateRepairJobStatusRequest.RepairLog)));
+    }
+
+    [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
@@ -492,6 +852,44 @@ public sealed class ContractValidationTests
         // Assert
         Assert.True(isValid);
         Assert.Empty(results);
+    }
+
+    [Fact]
+    public void OmittedCategoryJson_DeserializeCreateRepairJobRequest_ThrowsJsonException()
+    {
+        // Arrange
+        const string json = """
+            {
+              "customerId": 1,
+              "licensePlate": "ABC-123",
+              "manufactureYear": 2020,
+              "issueDescription": "Fékbetét kopott.",
+              "severity": 5
+            }
+            """;
+
+        // Act
+        Action act = () => _ = JsonSerializer.Deserialize<CreateRepairJobRequest>(json, WebJsonOptions);
+
+        // Assert
+        Assert.Throws<JsonException>(act);
+    }
+
+    [Fact]
+    public void OmittedStatusJson_DeserializeUpdateRepairJobStatusRequest_ThrowsJsonException()
+    {
+        // Arrange
+        const string json = """
+            {
+              "repairLog": "Kész."
+            }
+            """;
+
+        // Act
+        Action act = () => _ = JsonSerializer.Deserialize<UpdateRepairJobStatusRequest>(json, WebJsonOptions);
+
+        // Assert
+        Assert.Throws<JsonException>(act);
     }
 
     private sealed class SingleServiceProvider(Type serviceType, object instance) : IServiceProvider

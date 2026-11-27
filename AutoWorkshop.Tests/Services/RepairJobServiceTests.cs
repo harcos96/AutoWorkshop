@@ -4,6 +4,7 @@ using AutoWorkshop.Api.Repositories;
 using AutoWorkshop.Api.Services;
 using AutoWorkshop.Contracts.Enums;
 using AutoWorkshop.Contracts.RepairJobs;
+using AutoWorkshop.Contracts.Validation;
 using AutoWorkshop.Tests.TestDoubles;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
@@ -53,19 +54,68 @@ public sealed class RepairJobServiceTests
         };
 
     [Fact]
-    public void NullDependencies_Constructor_ThrowsArgumentNullException()
+    public void NullRepairJobRepository_Constructor_ThrowsArgumentNullException()
     {
-        // Act & Assert
-        Assert.Throws<ArgumentNullException>(() =>
-            new RepairJobService(null!, _customerRepository, _workHourEstimator, _timeProvider, _logger));
-        Assert.Throws<ArgumentNullException>(() =>
-            new RepairJobService(_repairJobRepository, null!, _workHourEstimator, _timeProvider, _logger));
-        Assert.Throws<ArgumentNullException>(() =>
-            new RepairJobService(_repairJobRepository, _customerRepository, null!, _timeProvider, _logger));
-        Assert.Throws<ArgumentNullException>(() =>
-            new RepairJobService(_repairJobRepository, _customerRepository, _workHourEstimator, null!, _logger));
-        Assert.Throws<ArgumentNullException>(() =>
-            new RepairJobService(_repairJobRepository, _customerRepository, _workHourEstimator, _timeProvider, null!));
+        // Arrange
+        IRepairJobRepository? repository = null;
+
+        // Act
+        Action act = () => _ = new RepairJobService(repository!, _customerRepository, _workHourEstimator, _timeProvider, _logger);
+
+        // Assert
+        Assert.Throws<ArgumentNullException>(act);
+    }
+
+    [Fact]
+    public void NullCustomerRepository_Constructor_ThrowsArgumentNullException()
+    {
+        // Arrange
+        ICustomerRepository? repository = null;
+
+        // Act
+        Action act = () => _ = new RepairJobService(_repairJobRepository, repository!, _workHourEstimator, _timeProvider, _logger);
+
+        // Assert
+        Assert.Throws<ArgumentNullException>(act);
+    }
+
+    [Fact]
+    public void NullWorkHourEstimator_Constructor_ThrowsArgumentNullException()
+    {
+        // Arrange
+        IWorkHourEstimator? estimator = null;
+
+        // Act
+        Action act = () => _ = new RepairJobService(_repairJobRepository, _customerRepository, estimator!, _timeProvider, _logger);
+
+        // Assert
+        Assert.Throws<ArgumentNullException>(act);
+    }
+
+    [Fact]
+    public void NullTimeProvider_Constructor_ThrowsArgumentNullException()
+    {
+        // Arrange
+        TimeProvider? timeProvider = null;
+
+        // Act
+        Action act = () => _ = new RepairJobService(_repairJobRepository, _customerRepository, _workHourEstimator, timeProvider!, _logger);
+
+        // Assert
+        Assert.Throws<ArgumentNullException>(act);
+    }
+
+    [Fact]
+    public void NullLogger_Constructor_ThrowsArgumentNullException()
+    {
+        // Arrange
+        ILogger<RepairJobService>? logger = null;
+
+        // Act
+        Action act = () => _ = new RepairJobService(_repairJobRepository, _customerRepository, _workHourEstimator, _timeProvider, logger!);
+
+        // Assert
+        Assert.Throws<ArgumentNullException>(act);
     }
 
     [Fact]
@@ -142,6 +192,9 @@ public sealed class RepairJobServiceTests
         Assert.Equal(15, result.Id);
         Assert.Equal("Kovács Péter", result.CustomerName);
         Assert.Equal(2.88m, result.EstimatedHours);
+        await _repairJobRepository.Received(1).GetByIdAsync(15, true, true, Arg.Any<CancellationToken>());
+        await _repairJobRepository.Received(1).CountActiveAsync(Arg.Any<CancellationToken>());
+        _workHourEstimator.Received(1).Estimate(job.Category, job.ManufactureYear, job.Severity, 2);
     }
 
     [Fact]
@@ -151,8 +204,12 @@ public sealed class RepairJobServiceTests
         _repairJobRepository.GetByIdAsync(404, true, true, Arg.Any<CancellationToken>()).Returns((RepairJob?)null);
         RepairJobService sut = CreateSut();
 
-        // Act & Assert
-        await Assert.ThrowsAsync<EntityNotFoundException>(() => sut.GetByIdAsync(404));
+        // Act
+        EntityNotFoundException ex = await Assert.ThrowsAsync<EntityNotFoundException>(() => sut.GetByIdAsync(404));
+
+        // Assert
+        Assert.Equal(404, ex.EntityId);
+        await _repairJobRepository.DidNotReceive().CountActiveAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -174,6 +231,24 @@ public sealed class RepairJobServiceTests
         Assert.Single(result);
         Assert.Equal(2.40m, result[0].EstimatedHours);
         Assert.Equal("Tóth Bence", result[0].CustomerName);
+        await _repairJobRepository.Received(1).CountActiveAsync(Arg.Any<CancellationToken>());
+        _workHourEstimator.Received(1).Estimate(job.Category, job.ManufactureYear, job.Severity, 1);
+    }
+
+    [Fact]
+    public async Task ExistingCustomerWithNoJobs_GetByCustomerIdAsync_ReturnsEmptyWithoutCountingActiveJobs()
+    {
+        // Arrange
+        _customerRepository.ExistsAsync(5, Arg.Any<CancellationToken>()).Returns(true);
+        _repairJobRepository.GetByCustomerIdAsync(5, Arg.Any<CancellationToken>()).Returns(Array.Empty<RepairJob>());
+        RepairJobService sut = CreateSut();
+
+        // Act
+        IReadOnlyList<RepairJobDto> result = await sut.GetByCustomerIdAsync(5);
+
+        // Assert
+        Assert.Empty(result);
+        await _repairJobRepository.DidNotReceive().CountActiveAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -183,9 +258,26 @@ public sealed class RepairJobServiceTests
         _customerRepository.ExistsAsync(999, Arg.Any<CancellationToken>()).Returns(false);
         RepairJobService sut = CreateSut();
 
-        // Act & Assert
-        await Assert.ThrowsAsync<EntityNotFoundException>(() => sut.GetByCustomerIdAsync(999));
+        // Act
+        EntityNotFoundException ex = await Assert.ThrowsAsync<EntityNotFoundException>(
+            () => sut.GetByCustomerIdAsync(999));
+
+        // Assert
+        Assert.Equal(999, ex.EntityId);
         await _repairJobRepository.DidNotReceive().GetByCustomerIdAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task NullRequest_CreateAsync_ThrowsArgumentNullException()
+    {
+        // Arrange
+        RepairJobService sut = CreateSut();
+
+        // Act
+        Func<Task> act = () => sut.CreateAsync(null!);
+
+        // Assert
+        await Assert.ThrowsAsync<ArgumentNullException>(act);
     }
 
     [Fact]
@@ -254,8 +346,11 @@ public sealed class RepairJobServiceTests
         };
         RepairJobService sut = CreateSut();
 
-        // Act & Assert
-        await Assert.ThrowsAsync<EntityNotFoundException>(() => sut.CreateAsync(request));
+        // Act
+        EntityNotFoundException ex = await Assert.ThrowsAsync<EntityNotFoundException>(() => sut.CreateAsync(request));
+
+        // Assert
+        Assert.Equal(88, ex.EntityId);
         await _repairJobRepository.DidNotReceive().AddAsync(Arg.Any<RepairJob>(), Arg.Any<CancellationToken>());
     }
 
@@ -290,16 +385,187 @@ public sealed class RepairJobServiceTests
     }
 
     [Theory]
-    [InlineData(RepairStatus.Registered, RepairStatus.Registered, null)]
-    [InlineData(RepairStatus.Registered, RepairStatus.InProgress, null)]
-    [InlineData(RepairStatus.Registered, RepairStatus.Completed, "Gyors javítás elvégezve.")]
-    [InlineData(RepairStatus.InProgress, RepairStatus.InProgress, "Részleges javítás.")]
-    [InlineData(RepairStatus.InProgress, RepairStatus.Completed, "Fékbetét csere kész, próbaút sikeres.")]
-    [InlineData(RepairStatus.Completed, RepairStatus.Completed, "Javítási napló kiegészítve.")]
+    [InlineData("abc-123")]
+    [InlineData("AABB-123")]
+    [InlineData("AA\tBB-123")]
+    [InlineData("AA\nBB-123")]
+    public async Task NonWhitespaceInvalidLicensePlate_CreateAsync_ThrowsDomainValidationException(string invalidPlate)
+    {
+        // Arrange
+        CreateRepairJobRequest request = new()
+        {
+            CustomerId = 1,
+            LicensePlate = invalidPlate,
+            ManufactureYear = 2021,
+            Category = RepairCategory.Brakes,
+            IssueDescription = "Fékpofa csere.",
+            Severity = 5
+        };
+        RepairJobService sut = CreateSut();
+
+        // Act
+        DomainValidationException ex = await Assert.ThrowsAsync<DomainValidationException>(
+            () => sut.CreateAsync(request));
+
+        // Assert
+        Assert.True(ex.Errors.TryGetValue(nameof(RepairJob.LicensePlate), out string[]? messages));
+        Assert.Contains(LicensePlateRules.ValidationErrorMessage, messages);
+        await _repairJobRepository.DidNotReceive().AddAsync(Arg.Any<RepairJob>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task FutureManufactureYear_CreateAsync_ThrowsDomainValidationException()
+    {
+        // Arrange
+        CreateRepairJobRequest request = new()
+        {
+            CustomerId = 1,
+            LicensePlate = "ABC-123",
+            ManufactureYear = ReferenceYear + 1,
+            Category = RepairCategory.Engine,
+            IssueDescription = "Motor zaj.",
+            Severity = 5
+        };
+        RepairJobService sut = CreateSut();
+
+        // Act
+        DomainValidationException ex = await Assert.ThrowsAsync<DomainValidationException>(
+            () => sut.CreateAsync(request));
+
+        // Assert
+        Assert.Contains(nameof(RepairJob.ManufactureYear), ex.Errors.Keys);
+        await _repairJobRepository.DidNotReceive().AddAsync(Arg.Any<RepairJob>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-3)]
+    public async Task SeverityBelowMinimum_CreateAsync_ThrowsDomainValidationException(int invalidSeverity)
+    {
+        // Arrange
+        CreateRepairJobRequest request = new()
+        {
+            CustomerId = 1,
+            LicensePlate = "ABC-123",
+            ManufactureYear = 2021,
+            Category = RepairCategory.Bodywork,
+            IssueDescription = "Karcolás az ajtón.",
+            Severity = invalidSeverity
+        };
+        RepairJobService sut = CreateSut();
+
+        // Act
+        DomainValidationException ex = await Assert.ThrowsAsync<DomainValidationException>(
+            () => sut.CreateAsync(request));
+
+        // Assert
+        Assert.Contains(nameof(RepairJob.Severity), ex.Errors.Keys);
+        await _repairJobRepository.DidNotReceive().AddAsync(Arg.Any<RepairJob>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ExceedingMaxFieldLengths_CreateAsync_ThrowsDomainValidationException()
+    {
+        // Arrange
+        CreateRepairJobRequest request = new()
+        {
+            CustomerId = 1,
+            LicensePlate = new string('A', 21),
+            ManufactureYear = 2021,
+            Category = RepairCategory.Suspension,
+            IssueDescription = new string('B', 1001),
+            Severity = 5,
+            RepairLog = new string('C', 2001)
+        };
+        RepairJobService sut = CreateSut();
+
+        // Act
+        DomainValidationException ex = await Assert.ThrowsAsync<DomainValidationException>(
+            () => sut.CreateAsync(request));
+
+        // Assert
+        Assert.Contains(nameof(RepairJob.LicensePlate), ex.Errors.Keys);
+        Assert.Contains(nameof(RepairJob.IssueDescription), ex.Errors.Keys);
+        Assert.Contains(nameof(RepairJob.RepairLog), ex.Errors.Keys);
+        await _repairJobRepository.DidNotReceive().AddAsync(Arg.Any<RepairJob>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task NullRequest_UpdateAsync_ThrowsArgumentNullException()
+    {
+        // Arrange
+        RepairJobService sut = CreateSut();
+
+        // Act
+        Func<Task> act = () => sut.UpdateAsync(10, null!);
+
+        // Assert
+        await Assert.ThrowsAsync<ArgumentNullException>(act);
+    }
+
+    [Fact]
+    public async Task UndefinedStatus_UpdateAsync_ThrowsDomainValidationException()
+    {
+        // Arrange
+        UpdateRepairJobRequest request = new()
+        {
+            CustomerId = 1,
+            LicensePlate = "ABC-123",
+            ManufactureYear = 2020,
+            Category = RepairCategory.Brakes,
+            IssueDescription = "Fék ellenőrzés.",
+            Severity = 4,
+            Status = (RepairStatus)99
+        };
+        RepairJobService sut = CreateSut();
+
+        // Act
+        DomainValidationException ex = await Assert.ThrowsAsync<DomainValidationException>(
+            () => sut.UpdateAsync(10, request));
+
+        // Assert
+        Assert.Contains(nameof(RepairJob.Status), ex.Errors.Keys);
+        await _repairJobRepository.DidNotReceive().UpdateAsync(Arg.Any<RepairJob>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task MissingJob_UpdateAsync_ThrowsEntityNotFoundException()
+    {
+        // Arrange
+        _repairJobRepository.GetByIdAsync(77, false, true, Arg.Any<CancellationToken>()).Returns((RepairJob?)null);
+        UpdateRepairJobRequest request = new()
+        {
+            CustomerId = 1,
+            LicensePlate = "ABC-123",
+            ManufactureYear = 2020,
+            Category = RepairCategory.Brakes,
+            IssueDescription = "Fék ellenőrzés.",
+            Severity = 4,
+            Status = RepairStatus.InProgress
+        };
+        RepairJobService sut = CreateSut();
+
+        // Act
+        EntityNotFoundException ex = await Assert.ThrowsAsync<EntityNotFoundException>(
+            () => sut.UpdateAsync(77, request));
+
+        // Assert
+        Assert.Equal(77, ex.EntityId);
+        await _repairJobRepository.DidNotReceive().UpdateAsync(Arg.Any<RepairJob>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(RepairStatus.Registered, RepairStatus.Registered, null, null)]
+    [InlineData(RepairStatus.Registered, RepairStatus.InProgress, "   ", null)]
+    [InlineData(RepairStatus.Registered, RepairStatus.Completed, "  Gyors javítás elvégezve.  ", "Gyors javítás elvégezve.")]
+    [InlineData(RepairStatus.InProgress, RepairStatus.InProgress, "Részleges javítás.", "Részleges javítás.")]
+    [InlineData(RepairStatus.InProgress, RepairStatus.Completed, "Fékbetét csere kész, próbaút sikeres.", "Fékbetét csere kész, próbaút sikeres.")]
+    [InlineData(RepairStatus.Completed, RepairStatus.Completed, "Javítási napló kiegészítve.", "Javítási napló kiegészítve.")]
     public async Task ValidForwardOrSameTransitions_UpdateAsync_UpdatesJobAndRecalculatesEstimate(
         RepairStatus currentStatus,
         RepairStatus targetStatus,
-        string? repairLog)
+        string? repairLog,
+        string? expectedRepairLog)
     {
         // Arrange
         RepairJob existing = CreateJob(id: 10, status: currentStatus, repairLog: "Korábbi bejegyzés");
@@ -326,8 +592,11 @@ public sealed class RepairJobServiceTests
         // Assert
         Assert.Equal(targetStatus, result.Status);
         Assert.Equal("GHI-321", result.LicensePlate);
+        Assert.Equal(expectedRepairLog, result.RepairLog);
         Assert.Equal(4.48m, result.EstimatedHours);
         await _repairJobRepository.Received(1).UpdateAsync(existing, Arg.Any<CancellationToken>());
+        await _repairJobRepository.Received(1).CountActiveAsync(Arg.Any<CancellationToken>());
+        _workHourEstimator.Received(1).Estimate(RepairCategory.Brakes, 2019, 8, 5);
     }
 
     [Theory]
@@ -404,7 +673,7 @@ public sealed class RepairJobServiceTests
         _repairJobRepository.GetByIdAsync(14, false, true, Arg.Any<CancellationToken>()).Returns(existing);
         _customerRepository.GetByIdAsync(2, false, Arg.Any<CancellationToken>()).Returns(newCustomer);
         _repairJobRepository.CountActiveAsync(Arg.Any<CancellationToken>()).Returns(1);
-        _workHourEstimator.Estimate(Arg.Any<RepairCategory>(), Arg.Any<int>(), Arg.Any<int>(), 1).Returns(3.0m);
+        _workHourEstimator.Estimate(RepairCategory.Brakes, 2018, 5, 1).Returns(3.0m);
 
         UpdateRepairJobRequest request = new()
         {
@@ -424,6 +693,188 @@ public sealed class RepairJobServiceTests
         // Assert
         Assert.Equal(2, result.CustomerId);
         Assert.Equal("Új Ügyfél", result.CustomerName);
+        Assert.Equal(3.0m, result.EstimatedHours);
+        await _repairJobRepository.Received(1).UpdateAsync(existing, Arg.Any<CancellationToken>());
+        _workHourEstimator.Received(1).Estimate(RepairCategory.Brakes, 2018, 5, 1);
+    }
+
+    [Fact]
+    public async Task ReassigningToMissingCustomer_UpdateAsync_ThrowsEntityNotFoundExceptionAndSkipsUpdate()
+    {
+        // Arrange
+        RepairJob existing = CreateJob(id: 14, customerId: 1, customerName: "Régi Ügyfél");
+        _repairJobRepository.GetByIdAsync(14, false, true, Arg.Any<CancellationToken>()).Returns(existing);
+        _customerRepository.GetByIdAsync(999, false, Arg.Any<CancellationToken>()).Returns((Customer?)null);
+
+        UpdateRepairJobRequest request = new()
+        {
+            CustomerId = 999,
+            LicensePlate = "ABC-123",
+            ManufactureYear = 2018,
+            Category = RepairCategory.Brakes,
+            IssueDescription = "Átvett gépjármű.",
+            Severity = 5,
+            Status = RepairStatus.Registered
+        };
+        RepairJobService sut = CreateSut();
+
+        // Act
+        EntityNotFoundException ex = await Assert.ThrowsAsync<EntityNotFoundException>(
+            () => sut.UpdateAsync(14, request));
+
+        // Assert
+        Assert.Equal(999, ex.EntityId);
+        await _repairJobRepository.DidNotReceive().UpdateAsync(Arg.Any<RepairJob>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task NullRequest_UpdateStatusAsync_ThrowsArgumentNullException()
+    {
+        // Arrange
+        RepairJobService sut = CreateSut();
+
+        // Act
+        Func<Task> act = () => sut.UpdateStatusAsync(20, null!);
+
+        // Assert
+        await Assert.ThrowsAsync<ArgumentNullException>(act);
+    }
+
+    [Fact]
+    public async Task UndefinedStatus_UpdateStatusAsync_ThrowsDomainValidationException()
+    {
+        // Arrange
+        UpdateRepairJobStatusRequest request = new()
+        {
+            Status = (RepairStatus)99
+        };
+        RepairJobService sut = CreateSut();
+
+        // Act
+        DomainValidationException ex = await Assert.ThrowsAsync<DomainValidationException>(
+            () => sut.UpdateStatusAsync(20, request));
+
+        // Assert
+        Assert.Contains(nameof(RepairJob.Status), ex.Errors.Keys);
+        await _repairJobRepository.DidNotReceive().UpdateAsync(Arg.Any<RepairJob>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ExceedingMaxRepairLogLength_UpdateStatusAsync_ThrowsDomainValidationException()
+    {
+        // Arrange
+        UpdateRepairJobStatusRequest request = new()
+        {
+            Status = RepairStatus.Completed,
+            RepairLog = new string('X', 2001)
+        };
+        RepairJobService sut = CreateSut();
+
+        // Act
+        DomainValidationException ex = await Assert.ThrowsAsync<DomainValidationException>(
+            () => sut.UpdateStatusAsync(20, request));
+
+        // Assert
+        Assert.Contains(nameof(RepairJob.RepairLog), ex.Errors.Keys);
+        await _repairJobRepository.DidNotReceive().UpdateAsync(Arg.Any<RepairJob>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task MissingJob_UpdateStatusAsync_ThrowsEntityNotFoundException()
+    {
+        // Arrange
+        _repairJobRepository.GetByIdAsync(555, false, true, Arg.Any<CancellationToken>()).Returns((RepairJob?)null);
+        UpdateRepairJobStatusRequest request = new()
+        {
+            Status = RepairStatus.InProgress
+        };
+        RepairJobService sut = CreateSut();
+
+        // Act
+        EntityNotFoundException ex = await Assert.ThrowsAsync<EntityNotFoundException>(
+            () => sut.UpdateStatusAsync(555, request));
+
+        // Assert
+        Assert.Equal(555, ex.EntityId);
+        await _repairJobRepository.DidNotReceive().UpdateAsync(Arg.Any<RepairJob>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RegisteredToInProgressWithNullLog_UpdateStatusAsync_PreservesExistingRepairLog()
+    {
+        // Arrange
+        RepairJob existing = CreateJob(id: 22, status: RepairStatus.Registered, repairLog: "Előzetes diagnosztika.");
+        _repairJobRepository.GetByIdAsync(22, false, true, Arg.Any<CancellationToken>()).Returns(existing);
+        _repairJobRepository.CountActiveAsync(Arg.Any<CancellationToken>()).Returns(2);
+        _workHourEstimator.Estimate(existing.Category, existing.ManufactureYear, existing.Severity, 2).Returns(2.88m);
+
+        UpdateRepairJobStatusRequest request = new()
+        {
+            Status = RepairStatus.InProgress,
+            RepairLog = null
+        };
+        RepairJobService sut = CreateSut();
+
+        // Act
+        RepairJobDto result = await sut.UpdateStatusAsync(22, request);
+
+        // Assert
+        Assert.Equal(RepairStatus.InProgress, result.Status);
+        Assert.Equal("Előzetes diagnosztika.", result.RepairLog);
+        Assert.Equal("Előzetes diagnosztika.", existing.RepairLog);
+        Assert.Equal(2.88m, result.EstimatedHours);
+        await _repairJobRepository.Received(1).UpdateAsync(existing, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RegisteredToInProgressWithWhitespaceLog_UpdateStatusAsync_ClearsExistingRepairLog()
+    {
+        // Arrange
+        RepairJob existing = CreateJob(id: 23, status: RepairStatus.Registered, repairLog: "Régi megjegyzés.");
+        _repairJobRepository.GetByIdAsync(23, false, true, Arg.Any<CancellationToken>()).Returns(existing);
+        _repairJobRepository.CountActiveAsync(Arg.Any<CancellationToken>()).Returns(1);
+        _workHourEstimator.Estimate(existing.Category, existing.ManufactureYear, existing.Severity, 1).Returns(2.40m);
+
+        UpdateRepairJobStatusRequest request = new()
+        {
+            Status = RepairStatus.InProgress,
+            RepairLog = "   "
+        };
+        RepairJobService sut = CreateSut();
+
+        // Act
+        RepairJobDto result = await sut.UpdateStatusAsync(23, request);
+
+        // Assert
+        Assert.Equal(RepairStatus.InProgress, result.Status);
+        Assert.Null(result.RepairLog);
+        Assert.Null(existing.RepairLog);
+        await _repairJobRepository.Received(1).UpdateAsync(existing, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RegisteredToCompletedWithValidLog_UpdateStatusAsync_CompletesAndTrimsLog()
+    {
+        // Arrange
+        RepairJob existing = CreateJob(id: 24, status: RepairStatus.Registered);
+        _repairJobRepository.GetByIdAsync(24, false, true, Arg.Any<CancellationToken>()).Returns(existing);
+        _repairJobRepository.CountActiveAsync(Arg.Any<CancellationToken>()).Returns(0);
+        _workHourEstimator.Estimate(existing.Category, existing.ManufactureYear, existing.Severity, 0).Returns(2.40m);
+
+        UpdateRepairJobStatusRequest request = new()
+        {
+            Status = RepairStatus.Completed,
+            RepairLog = "  Gyorsan elvégezve.  "
+        };
+        RepairJobService sut = CreateSut();
+
+        // Act
+        RepairJobDto result = await sut.UpdateStatusAsync(24, request);
+
+        // Assert
+        Assert.Equal(RepairStatus.Completed, result.Status);
+        Assert.Equal("Gyorsan elvégezve.", result.RepairLog);
+        Assert.Equal(2.40m, result.EstimatedHours);
         await _repairJobRepository.Received(1).UpdateAsync(existing, Arg.Any<CancellationToken>());
     }
 
@@ -517,6 +968,7 @@ public sealed class RepairJobServiceTests
         await sut.DeleteAsync(30);
 
         // Assert
+        await _repairJobRepository.Received(1).GetByIdAsync(30, false, false, Arg.Any<CancellationToken>());
         await _repairJobRepository.Received(1).DeleteAsync(existing, Arg.Any<CancellationToken>());
     }
 
@@ -527,8 +979,11 @@ public sealed class RepairJobServiceTests
         _repairJobRepository.GetByIdAsync(999, false, false, Arg.Any<CancellationToken>()).Returns((RepairJob?)null);
         RepairJobService sut = CreateSut();
 
-        // Act & Assert
-        await Assert.ThrowsAsync<EntityNotFoundException>(() => sut.DeleteAsync(999));
+        // Act
+        EntityNotFoundException ex = await Assert.ThrowsAsync<EntityNotFoundException>(() => sut.DeleteAsync(999));
+
+        // Assert
+        Assert.Equal(999, ex.EntityId);
         await _repairJobRepository.DidNotReceive().DeleteAsync(Arg.Any<RepairJob>(), Arg.Any<CancellationToken>());
     }
 
