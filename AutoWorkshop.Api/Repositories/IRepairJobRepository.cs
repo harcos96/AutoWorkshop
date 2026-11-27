@@ -10,7 +10,11 @@ public interface IRepairJobRepository
 {
     Task<IReadOnlyList<RepairJob>> GetAllAsync(CancellationToken cancellationToken = default);
 
-    Task<RepairJob?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
+    Task<RepairJob?> GetByIdAsync(
+        int id,
+        bool asNoTracking = false,
+        bool includeCustomer = true,
+        CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<RepairJob>> GetByCustomerIdAsync(int customerId, CancellationToken cancellationToken = default);
 

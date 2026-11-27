@@ -62,6 +62,11 @@ public sealed class ValidEmailAttribute : ValidationAttribute
 
     protected override ValidationResult? IsValid(object? value, ValidationContext validationContext)
     {
+        if (value is null || (value is string raw && string.IsNullOrWhiteSpace(raw)))
+        {
+            return ValidationResult.Success;
+        }
+
         if (value is string email && IsValidEmail(email))
         {
             return ValidationResult.Success;

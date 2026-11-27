@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 using AutoWorkshop.Contracts.Enums;
 using AutoWorkshop.Contracts.Validation;
 
@@ -25,6 +26,7 @@ public sealed class CreateRepairJobRequest
     public int ManufactureYear { get; set; }
 
     [Display(Name = "Munka kategóriája")]
+    [JsonRequired]
     [EnumDataType(typeof(RepairCategory), ErrorMessage = "Érvényes munka kategória megadása kötelező.")]
     public RepairCategory Category { get; set; }
 

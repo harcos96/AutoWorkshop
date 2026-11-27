@@ -9,7 +9,10 @@ public interface ICustomerRepository
 {
     Task<IReadOnlyList<Customer>> GetAllAsync(CancellationToken cancellationToken = default);
 
-    Task<Customer?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
+    Task<Customer?> GetByIdAsync(
+        int id,
+        bool asNoTracking = false,
+        CancellationToken cancellationToken = default);
 
     Task<bool> ExistsAsync(int id, CancellationToken cancellationToken = default);
 

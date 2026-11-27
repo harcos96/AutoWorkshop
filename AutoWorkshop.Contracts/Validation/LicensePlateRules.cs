@@ -19,19 +19,19 @@ public static partial class LicensePlateRules
     [GeneratedRegex("^[A-Z]{2} [A-Z]{2}-[0-9]{3}$", RegexOptions.CultureInvariant)]
     private static partial Regex ModernHungarianPlateRegex();
 
-    [GeneratedRegex("\\s+", RegexOptions.CultureInvariant)]
-    private static partial Regex MultipleWhitespaceRegex();
+    [GeneratedRegex(" +", RegexOptions.CultureInvariant)]
+    private static partial Regex MultipleSpacesRegex();
 
     public static string Normalize(string licensePlate)
     {
         ArgumentNullException.ThrowIfNull(licensePlate);
-        string trimmed = licensePlate.Trim();
-        return MultipleWhitespaceRegex().Replace(trimmed, " ");
+        string trimmed = licensePlate.Trim(' ');
+        return MultipleSpacesRegex().Replace(trimmed, " ");
     }
 
     public static bool IsClassicFormat(string? licensePlate)
     {
-        if (string.IsNullOrWhiteSpace(licensePlate))
+        if (string.IsNullOrWhiteSpace(licensePlate) || ContainsDisallowedWhitespace(licensePlate))
         {
             return false;
         }
@@ -41,7 +41,7 @@ public static partial class LicensePlateRules
 
     public static bool IsModernFormat(string? licensePlate)
     {
-        if (string.IsNullOrWhiteSpace(licensePlate))
+        if (string.IsNullOrWhiteSpace(licensePlate) || ContainsDisallowedWhitespace(licensePlate))
         {
             return false;
         }
@@ -51,7 +51,7 @@ public static partial class LicensePlateRules
 
     public static bool IsValid(string? licensePlate)
     {
-        if (string.IsNullOrWhiteSpace(licensePlate))
+        if (string.IsNullOrWhiteSpace(licensePlate) || ContainsDisallowedWhitespace(licensePlate))
         {
             return false;
         }
@@ -59,5 +59,18 @@ public static partial class LicensePlateRules
         string normalized = Normalize(licensePlate);
         return ClassicHungarianPlateRegex().IsMatch(normalized)
             || ModernHungarianPlateRegex().IsMatch(normalized);
+    }
+
+    private static bool ContainsDisallowedWhitespace(string value)
+    {
+        foreach (char ch in value)
+        {
+            if (char.IsWhiteSpace(ch) && ch != ' ')
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

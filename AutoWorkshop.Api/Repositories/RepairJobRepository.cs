@@ -19,11 +19,25 @@ public sealed class RepairJobRepository(WorkshopDbContext dbContext) : IRepairJo
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<RepairJob?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
+    public async Task<RepairJob?> GetByIdAsync(
+        int id,
+        bool asNoTracking = false,
+        bool includeCustomer = true,
+        CancellationToken cancellationToken = default)
     {
-        return await dbContext.RepairJobs
-            .Include(job => job.Customer)
-            .FirstOrDefaultAsync(job => job.Id == id, cancellationToken);
+        IQueryable<RepairJob> query = dbContext.RepairJobs;
+
+        if (asNoTracking)
+        {
+            query = query.AsNoTracking();
+        }
+
+        if (includeCustomer)
+        {
+            query = query.Include(job => job.Customer);
+        }
+
+        return await query.FirstOrDefaultAsync(job => job.Id == id, cancellationToken);
     }
 
     public async Task<IReadOnlyList<RepairJob>> GetByCustomerIdAsync(

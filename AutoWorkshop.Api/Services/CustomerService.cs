@@ -17,11 +17,16 @@ public sealed class CustomerService : ICustomerService
     private const int MaxEmailLength = 254;
 
     private readonly ICustomerRepository _customerRepository;
+    private readonly ILogger<CustomerService> _logger;
 
-    public CustomerService(ICustomerRepository customerRepository)
+    public CustomerService(
+        ICustomerRepository customerRepository,
+        ILogger<CustomerService> logger)
     {
         ArgumentNullException.ThrowIfNull(customerRepository);
+        ArgumentNullException.ThrowIfNull(logger);
         _customerRepository = customerRepository;
+        _logger = logger;
     }
 
     public async Task<IReadOnlyList<CustomerDto>> GetAllAsync(CancellationToken cancellationToken = default)
@@ -32,7 +37,7 @@ public sealed class CustomerService : ICustomerService
 
     public async Task<CustomerDto> GetByIdAsync(int id, CancellationToken cancellationToken = default)
     {
-        Customer customer = await _customerRepository.GetByIdAsync(id, cancellationToken)
+        Customer customer = await _customerRepository.GetByIdAsync(id, asNoTracking: true, cancellationToken)
             ?? throw new EntityNotFoundException("ügyfél", id);
 
         return customer.ToDto();
@@ -55,6 +60,7 @@ public sealed class CustomerService : ICustomerService
         };
 
         Customer created = await _customerRepository.AddAsync(customer, cancellationToken);
+        _logger.LogInformation("Created customer {CustomerId}.", created.Id);
         return created.ToDto();
     }
 
@@ -68,7 +74,7 @@ public sealed class CustomerService : ICustomerService
         (string fullName, string address, string email) =
             ValidateAndNormalize(request.FullName, request.Address, request.Email);
 
-        Customer existing = await _customerRepository.GetByIdAsync(id, cancellationToken)
+        Customer existing = await _customerRepository.GetByIdAsync(id, asNoTracking: false, cancellationToken)
             ?? throw new EntityNotFoundException("ügyfél", id);
 
         existing.FullName = fullName;
@@ -76,15 +82,17 @@ public sealed class CustomerService : ICustomerService
         existing.Email = email;
 
         await _customerRepository.UpdateAsync(existing, cancellationToken);
+        _logger.LogInformation("Updated customer {CustomerId}.", existing.Id);
         return existing.ToDto();
     }
 
     public async Task DeleteAsync(int id, CancellationToken cancellationToken = default)
     {
-        Customer existing = await _customerRepository.GetByIdAsync(id, cancellationToken)
+        Customer existing = await _customerRepository.GetByIdAsync(id, asNoTracking: false, cancellationToken)
             ?? throw new EntityNotFoundException("ügyfél", id);
 
         await _customerRepository.DeleteAsync(existing, cancellationToken);
+        _logger.LogInformation("Deleted customer {CustomerId}.", existing.Id);
     }
 
     private static (string FullName, string Address, string Email) ValidateAndNormalize(

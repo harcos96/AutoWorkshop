@@ -86,6 +86,21 @@ public sealed class ContractValidationTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
+    public void NullOrWhitespaceEmails_ValidEmailAttribute_DefersToNotWhiteSpace(string? email)
+    {
+        // Arrange
+        ValidEmailAttribute attribute = new();
+        ValidationContext context = CreateValidationContext(new object(), "Email");
+
+        // Act
+        ValidationResult? result = attribute.GetValidationResult(email, context);
+
+        // Assert
+        Assert.Equal(ValidationResult.Success, result);
+        Assert.False(ValidEmailAttribute.IsValidEmail(email));
+    }
+
+    [Theory]
     [InlineData("nem-email")]
     [InlineData("a@b")]
     [InlineData("a@b.")]
@@ -94,7 +109,7 @@ public sealed class ContractValidationTests
     [InlineData("a b@pelda.hu")]
     [InlineData("Teszt <a@pelda.hu>")]
     [InlineData("user@domain.c")]
-    public void InvalidEmails_ValidEmailAttribute_ReturnsValidationError(string? email)
+    public void InvalidEmails_ValidEmailAttribute_ReturnsValidationError(string email)
     {
         // Arrange
         ValidEmailAttribute attribute = new();
@@ -137,7 +152,6 @@ public sealed class ContractValidationTests
     [InlineData("AA BB-123", "AA BB-123")]
     [InlineData("AE CD-987", "AE CD-987")]
     [InlineData("  AA   BB-123  ", "AA BB-123")]
-    [InlineData("  ZZ\tYY-000  ", "ZZ YY-000")]
     public void ValidModern2022Plates_LicensePlateRulesAndAttribute_SucceedAndNormalize(
         string input,
         string expectedNormalized)
@@ -162,6 +176,21 @@ public sealed class ContractValidationTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
+    public void NullOrWhitespacePlates_LicensePlateAttribute_DefersToNotWhiteSpace(string? plate)
+    {
+        // Arrange
+        LicensePlateAttribute attribute = new();
+        ValidationContext context = CreateValidationContext(new object(), "LicensePlate");
+
+        // Act
+        ValidationResult? result = attribute.GetValidationResult(plate, context);
+
+        // Assert
+        Assert.Equal(ValidationResult.Success, result);
+        Assert.False(LicensePlateRules.IsValid(plate));
+    }
+
+    [Theory]
     [InlineData("abc-123")]
     [InlineData("aa bb-123")]
     [InlineData("AB-123")]
@@ -177,7 +206,10 @@ public sealed class ContractValidationTests
     [InlineData("AA BB-12")]
     [InlineData("AA BB-1234")]
     [InlineData("12 AB-123")]
-    public void InvalidPlates_LicensePlateAttribute_ReturnsValidationError(string? plate)
+    [InlineData("AA\tBB-123")]
+    [InlineData("AA\nBB-123")]
+    [InlineData("  ZZ\tYY-000  ")]
+    public void InvalidPlates_LicensePlateAttribute_ReturnsValidationError(string plate)
     {
         // Arrange
         LicensePlateAttribute attribute = new();

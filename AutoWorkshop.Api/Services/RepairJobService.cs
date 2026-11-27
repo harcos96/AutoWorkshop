@@ -22,22 +22,26 @@ public sealed class RepairJobService : IRepairJobService
     private readonly ICustomerRepository _customerRepository;
     private readonly IWorkHourEstimator _workHourEstimator;
     private readonly TimeProvider _timeProvider;
+    private readonly ILogger<RepairJobService> _logger;
 
     public RepairJobService(
         IRepairJobRepository repairJobRepository,
         ICustomerRepository customerRepository,
         IWorkHourEstimator workHourEstimator,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        ILogger<RepairJobService> logger)
     {
         ArgumentNullException.ThrowIfNull(repairJobRepository);
         ArgumentNullException.ThrowIfNull(customerRepository);
         ArgumentNullException.ThrowIfNull(workHourEstimator);
         ArgumentNullException.ThrowIfNull(timeProvider);
+        ArgumentNullException.ThrowIfNull(logger);
 
         _repairJobRepository = repairJobRepository;
         _customerRepository = customerRepository;
         _workHourEstimator = workHourEstimator;
         _timeProvider = timeProvider;
+        _logger = logger;
     }
 
     public async Task<IReadOnlyList<RepairJobDto>> GetAllAsync(CancellationToken cancellationToken = default)
@@ -54,7 +58,11 @@ public sealed class RepairJobService : IRepairJobService
 
     public async Task<RepairJobDto> GetByIdAsync(int id, CancellationToken cancellationToken = default)
     {
-        RepairJob job = await _repairJobRepository.GetByIdAsync(id, cancellationToken)
+        RepairJob job = await _repairJobRepository.GetByIdAsync(
+                id,
+                asNoTracking: true,
+                includeCustomer: true,
+                cancellationToken)
             ?? throw new EntityNotFoundException("munka", id);
 
         int activeJobCount = await _repairJobRepository.CountActiveAsync(cancellationToken);
@@ -97,7 +105,10 @@ public sealed class RepairJobService : IRepairJobService
             request.RepairLog,
             RepairStatus.Registered);
 
-        Customer customer = await _customerRepository.GetByIdAsync(fields.CustomerId, cancellationToken)
+        Customer customer = await _customerRepository.GetByIdAsync(
+                fields.CustomerId,
+                asNoTracking: true,
+                cancellationToken)
             ?? throw new EntityNotFoundException("ügyfél", fields.CustomerId);
 
         RepairJob job = new()
@@ -114,6 +125,12 @@ public sealed class RepairJobService : IRepairJobService
 
         RepairJob created = await _repairJobRepository.AddAsync(job, cancellationToken);
         int activeJobCount = await _repairJobRepository.CountActiveAsync(cancellationToken);
+
+        _logger.LogInformation(
+            "Created repair job {RepairJobId} for customer {CustomerId} with category {Category}.",
+            created.Id,
+            created.CustomerId,
+            created.Category);
 
         return MapWithEstimate(created, activeJobCount, customer.FullName);
     }
@@ -135,7 +152,11 @@ public sealed class RepairJobService : IRepairJobService
             request.RepairLog,
             request.Status);
 
-        RepairJob existing = await _repairJobRepository.GetByIdAsync(id, cancellationToken)
+        RepairJob existing = await _repairJobRepository.GetByIdAsync(
+                id,
+                asNoTracking: false,
+                includeCustomer: true,
+                cancellationToken)
             ?? throw new EntityNotFoundException("munka", id);
 
         if (!existing.Status.CanTransitionTo(fields.Status))
@@ -143,10 +164,14 @@ public sealed class RepairJobService : IRepairJobService
             throw new InvalidStatusTransitionException(existing.Status, fields.Status);
         }
 
+        RepairStatus previousStatus = existing.Status;
         string? customerName = existing.Customer?.FullName;
         if (existing.CustomerId != fields.CustomerId || existing.Customer is null)
         {
-            Customer targetCustomer = await _customerRepository.GetByIdAsync(fields.CustomerId, cancellationToken)
+            Customer targetCustomer = await _customerRepository.GetByIdAsync(
+                    fields.CustomerId,
+                    asNoTracking: false,
+                    cancellationToken)
                 ?? throw new EntityNotFoundException("ügyfél", fields.CustomerId);
 
             existing.CustomerId = targetCustomer.Id;
@@ -164,6 +189,12 @@ public sealed class RepairJobService : IRepairJobService
 
         await _repairJobRepository.UpdateAsync(existing, cancellationToken);
         int activeJobCount = await _repairJobRepository.CountActiveAsync(cancellationToken);
+
+        _logger.LogInformation(
+            "Updated repair job {RepairJobId} (status {PreviousStatus} -> {NewStatus}).",
+            existing.Id,
+            previousStatus,
+            existing.Status);
 
         return MapWithEstimate(existing, activeJobCount, customerName);
     }
@@ -199,7 +230,11 @@ public sealed class RepairJobService : IRepairJobService
                 errors.ToDictionary(pair => pair.Key, pair => pair.Value.ToArray(), StringComparer.Ordinal));
         }
 
-        RepairJob existing = await _repairJobRepository.GetByIdAsync(id, cancellationToken)
+        RepairJob existing = await _repairJobRepository.GetByIdAsync(
+                id,
+                asNoTracking: false,
+                includeCustomer: true,
+                cancellationToken)
             ?? throw new EntityNotFoundException("munka", id);
 
         if (!existing.Status.CanTransitionTo(request.Status))
@@ -207,6 +242,7 @@ public sealed class RepairJobService : IRepairJobService
             throw new InvalidStatusTransitionException(existing.Status, request.Status);
         }
 
+        RepairStatus previousStatus = existing.Status;
         existing.Status = request.Status;
         if (request.RepairLog is not null || request.Status == RepairStatus.Completed)
         {
@@ -216,15 +252,26 @@ public sealed class RepairJobService : IRepairJobService
         await _repairJobRepository.UpdateAsync(existing, cancellationToken);
         int activeJobCount = await _repairJobRepository.CountActiveAsync(cancellationToken);
 
+        _logger.LogInformation(
+            "Updated status of repair job {RepairJobId} ({PreviousStatus} -> {NewStatus}).",
+            existing.Id,
+            previousStatus,
+            existing.Status);
+
         return MapWithEstimate(existing, activeJobCount);
     }
 
     public async Task DeleteAsync(int id, CancellationToken cancellationToken = default)
     {
-        RepairJob existing = await _repairJobRepository.GetByIdAsync(id, cancellationToken)
+        RepairJob existing = await _repairJobRepository.GetByIdAsync(
+                id,
+                asNoTracking: false,
+                includeCustomer: false,
+                cancellationToken)
             ?? throw new EntityNotFoundException("munka", id);
 
         await _repairJobRepository.DeleteAsync(existing, cancellationToken);
+        _logger.LogInformation("Deleted repair job {RepairJobId}.", existing.Id);
     }
 
     private RepairJobDto MapWithEstimate(

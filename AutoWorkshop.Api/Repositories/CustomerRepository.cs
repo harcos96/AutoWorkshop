@@ -18,10 +18,16 @@ public sealed class CustomerRepository(WorkshopDbContext dbContext) : ICustomerR
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<Customer?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
+    public async Task<Customer?> GetByIdAsync(
+        int id,
+        bool asNoTracking = false,
+        CancellationToken cancellationToken = default)
     {
-        return await dbContext.Customers
-            .FirstOrDefaultAsync(customer => customer.Id == id, cancellationToken);
+        IQueryable<Customer> query = asNoTracking
+            ? dbContext.Customers.AsNoTracking()
+            : dbContext.Customers;
+
+        return await query.FirstOrDefaultAsync(customer => customer.Id == id, cancellationToken);
     }
 
     public async Task<bool> ExistsAsync(int id, CancellationToken cancellationToken = default)

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 using AutoWorkshop.Contracts.Enums;
 
 namespace AutoWorkshop.Contracts.RepairJobs;
@@ -9,6 +10,7 @@ namespace AutoWorkshop.Contracts.RepairJobs;
 public sealed class UpdateRepairJobStatusRequest : IValidatableObject
 {
     [Display(Name = "Munka állapota")]
+    [JsonRequired]
     [EnumDataType(typeof(RepairStatus), ErrorMessage = "Érvényes munka állapot megadása kötelező.")]
     public RepairStatus Status { get; set; }
 

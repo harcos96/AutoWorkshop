@@ -5,6 +5,7 @@ using AutoWorkshop.Api.Services;
 using AutoWorkshop.Contracts.Enums;
 using AutoWorkshop.Contracts.RepairJobs;
 using AutoWorkshop.Tests.TestDoubles;
+using Microsoft.Extensions.Logging;
 using NSubstitute;
 
 namespace AutoWorkshop.Tests.Services;
@@ -17,9 +18,10 @@ public sealed class RepairJobServiceTests
     private readonly ICustomerRepository _customerRepository = Substitute.For<ICustomerRepository>();
     private readonly IWorkHourEstimator _workHourEstimator = Substitute.For<IWorkHourEstimator>();
     private readonly FixedTimeProvider _timeProvider = new(ReferenceYear);
+    private readonly ILogger<RepairJobService> _logger = Substitute.For<ILogger<RepairJobService>>();
 
     private RepairJobService CreateSut() =>
-        new(_repairJobRepository, _customerRepository, _workHourEstimator, _timeProvider);
+        new(_repairJobRepository, _customerRepository, _workHourEstimator, _timeProvider, _logger);
 
     private static Customer CreateCustomer(int id = 1, string fullName = "Kovács Péter") =>
         new()
@@ -55,13 +57,15 @@ public sealed class RepairJobServiceTests
     {
         // Act & Assert
         Assert.Throws<ArgumentNullException>(() =>
-            new RepairJobService(null!, _customerRepository, _workHourEstimator, _timeProvider));
+            new RepairJobService(null!, _customerRepository, _workHourEstimator, _timeProvider, _logger));
         Assert.Throws<ArgumentNullException>(() =>
-            new RepairJobService(_repairJobRepository, null!, _workHourEstimator, _timeProvider));
+            new RepairJobService(_repairJobRepository, null!, _workHourEstimator, _timeProvider, _logger));
         Assert.Throws<ArgumentNullException>(() =>
-            new RepairJobService(_repairJobRepository, _customerRepository, null!, _timeProvider));
+            new RepairJobService(_repairJobRepository, _customerRepository, null!, _timeProvider, _logger));
         Assert.Throws<ArgumentNullException>(() =>
-            new RepairJobService(_repairJobRepository, _customerRepository, _workHourEstimator, null!));
+            new RepairJobService(_repairJobRepository, _customerRepository, _workHourEstimator, null!, _logger));
+        Assert.Throws<ArgumentNullException>(() =>
+            new RepairJobService(_repairJobRepository, _customerRepository, _workHourEstimator, _timeProvider, null!));
     }
 
     [Fact]
@@ -125,7 +129,7 @@ public sealed class RepairJobServiceTests
     {
         // Arrange
         RepairJob job = CreateJob(id: 15);
-        _repairJobRepository.GetByIdAsync(15, Arg.Any<CancellationToken>()).Returns(job);
+        _repairJobRepository.GetByIdAsync(15, true, true, Arg.Any<CancellationToken>()).Returns(job);
         _repairJobRepository.CountActiveAsync(Arg.Any<CancellationToken>()).Returns(2);
         _workHourEstimator.Estimate(job.Category, job.ManufactureYear, job.Severity, 2).Returns(2.88m);
 
@@ -144,7 +148,7 @@ public sealed class RepairJobServiceTests
     public async Task MissingJob_GetByIdAsync_ThrowsEntityNotFoundException()
     {
         // Arrange
-        _repairJobRepository.GetByIdAsync(404, Arg.Any<CancellationToken>()).Returns((RepairJob?)null);
+        _repairJobRepository.GetByIdAsync(404, true, true, Arg.Any<CancellationToken>()).Returns((RepairJob?)null);
         RepairJobService sut = CreateSut();
 
         // Act & Assert
@@ -189,7 +193,7 @@ public sealed class RepairJobServiceTests
     {
         // Arrange
         Customer customer = CreateCustomer(id: 3, fullName: "Szabó Anna");
-        _customerRepository.GetByIdAsync(3, Arg.Any<CancellationToken>()).Returns(customer);
+        _customerRepository.GetByIdAsync(3, true, Arg.Any<CancellationToken>()).Returns(customer);
         _repairJobRepository.AddAsync(Arg.Any<RepairJob>(), Arg.Any<CancellationToken>())
             .Returns(callInfo =>
             {
@@ -238,7 +242,7 @@ public sealed class RepairJobServiceTests
     public async Task MissingCustomer_CreateAsync_ThrowsEntityNotFoundExceptionAndSkipsAdd()
     {
         // Arrange
-        _customerRepository.GetByIdAsync(88, Arg.Any<CancellationToken>()).Returns((Customer?)null);
+        _customerRepository.GetByIdAsync(88, true, Arg.Any<CancellationToken>()).Returns((Customer?)null);
         CreateRepairJobRequest request = new()
         {
             CustomerId = 88,
@@ -281,7 +285,7 @@ public sealed class RepairJobServiceTests
         Assert.Contains(nameof(RepairJob.Category), ex.Errors.Keys);
         Assert.Contains(nameof(RepairJob.IssueDescription), ex.Errors.Keys);
         Assert.Contains(nameof(RepairJob.Severity), ex.Errors.Keys);
-        await _customerRepository.DidNotReceive().GetByIdAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
+        await _customerRepository.DidNotReceive().GetByIdAsync(Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
         await _repairJobRepository.DidNotReceive().AddAsync(Arg.Any<RepairJob>(), Arg.Any<CancellationToken>());
     }
 
@@ -299,7 +303,7 @@ public sealed class RepairJobServiceTests
     {
         // Arrange
         RepairJob existing = CreateJob(id: 10, status: currentStatus, repairLog: "Korábbi bejegyzés");
-        _repairJobRepository.GetByIdAsync(10, Arg.Any<CancellationToken>()).Returns(existing);
+        _repairJobRepository.GetByIdAsync(10, false, true, Arg.Any<CancellationToken>()).Returns(existing);
         _repairJobRepository.CountActiveAsync(Arg.Any<CancellationToken>()).Returns(5);
         _workHourEstimator.Estimate(RepairCategory.Brakes, 2019, 8, 5).Returns(4.48m);
 
@@ -336,7 +340,7 @@ public sealed class RepairJobServiceTests
     {
         // Arrange
         RepairJob existing = CreateJob(id: 12, status: currentStatus, repairLog: "Elvégzett munka.");
-        _repairJobRepository.GetByIdAsync(12, Arg.Any<CancellationToken>()).Returns(existing);
+        _repairJobRepository.GetByIdAsync(12, false, true, Arg.Any<CancellationToken>()).Returns(existing);
 
         UpdateRepairJobRequest request = new()
         {
@@ -397,8 +401,8 @@ public sealed class RepairJobServiceTests
         // Arrange
         RepairJob existing = CreateJob(id: 14, customerId: 1, customerName: "Régi Ügyfél");
         Customer newCustomer = CreateCustomer(id: 2, fullName: "Új Ügyfél");
-        _repairJobRepository.GetByIdAsync(14, Arg.Any<CancellationToken>()).Returns(existing);
-        _customerRepository.GetByIdAsync(2, Arg.Any<CancellationToken>()).Returns(newCustomer);
+        _repairJobRepository.GetByIdAsync(14, false, true, Arg.Any<CancellationToken>()).Returns(existing);
+        _customerRepository.GetByIdAsync(2, false, Arg.Any<CancellationToken>()).Returns(newCustomer);
         _repairJobRepository.CountActiveAsync(Arg.Any<CancellationToken>()).Returns(1);
         _workHourEstimator.Estimate(Arg.Any<RepairCategory>(), Arg.Any<int>(), Arg.Any<int>(), 1).Returns(3.0m);
 
@@ -428,7 +432,7 @@ public sealed class RepairJobServiceTests
     {
         // Arrange
         RepairJob existing = CreateJob(id: 20, status: RepairStatus.InProgress);
-        _repairJobRepository.GetByIdAsync(20, Arg.Any<CancellationToken>()).Returns(existing);
+        _repairJobRepository.GetByIdAsync(20, false, true, Arg.Any<CancellationToken>()).Returns(existing);
         _repairJobRepository.CountActiveAsync(Arg.Any<CancellationToken>()).Returns(0);
         _workHourEstimator.Estimate(existing.Category, existing.ManufactureYear, existing.Severity, 0).Returns(2.40m);
 
@@ -459,7 +463,7 @@ public sealed class RepairJobServiceTests
     {
         // Arrange
         RepairJob existing = CreateJob(id: 21, status: currentStatus, repairLog: "Befejezve.");
-        _repairJobRepository.GetByIdAsync(21, Arg.Any<CancellationToken>()).Returns(existing);
+        _repairJobRepository.GetByIdAsync(21, false, true, Arg.Any<CancellationToken>()).Returns(existing);
 
         UpdateRepairJobStatusRequest request = new()
         {
@@ -506,7 +510,7 @@ public sealed class RepairJobServiceTests
     {
         // Arrange
         RepairJob existing = CreateJob(id: 30);
-        _repairJobRepository.GetByIdAsync(30, Arg.Any<CancellationToken>()).Returns(existing);
+        _repairJobRepository.GetByIdAsync(30, false, false, Arg.Any<CancellationToken>()).Returns(existing);
         RepairJobService sut = CreateSut();
 
         // Act
@@ -520,7 +524,7 @@ public sealed class RepairJobServiceTests
     public async Task MissingJob_DeleteAsync_ThrowsEntityNotFoundExceptionAndSkipsDelete()
     {
         // Arrange
-        _repairJobRepository.GetByIdAsync(999, Arg.Any<CancellationToken>()).Returns((RepairJob?)null);
+        _repairJobRepository.GetByIdAsync(999, false, false, Arg.Any<CancellationToken>()).Returns((RepairJob?)null);
         RepairJobService sut = CreateSut();
 
         // Act & Assert
@@ -533,7 +537,7 @@ public sealed class RepairJobServiceTests
     {
         // Arrange
         Customer customer = CreateCustomer(id: 4, fullName: "Varga Zoltán");
-        _customerRepository.GetByIdAsync(4, Arg.Any<CancellationToken>()).Returns(customer);
+        _customerRepository.GetByIdAsync(4, true, Arg.Any<CancellationToken>()).Returns(customer);
         _repairJobRepository.AddAsync(Arg.Any<RepairJob>(), Arg.Any<CancellationToken>())
             .Returns(callInfo =>
             {
@@ -570,7 +574,7 @@ public sealed class RepairJobServiceTests
     {
         // Arrange
         RepairJob existing = CreateJob(id: 60, status: RepairStatus.Registered);
-        _repairJobRepository.GetByIdAsync(60, Arg.Any<CancellationToken>()).Returns(existing);
+        _repairJobRepository.GetByIdAsync(60, false, true, Arg.Any<CancellationToken>()).Returns(existing);
         _repairJobRepository.CountActiveAsync(Arg.Any<CancellationToken>()).Returns(2);
         _workHourEstimator.Estimate(RepairCategory.Brakes, 2024, 4, 2).Returns(0.96m);
 

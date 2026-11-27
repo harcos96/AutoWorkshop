@@ -1,22 +1,38 @@
+using AutoWorkshop.Api.Domain.Entities;
 using AutoWorkshop.Api.Domain.Exceptions;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 
 namespace AutoWorkshop.Api.Middleware;
 
 /// <summary>
-/// Centralized exception handler converting domain and unhandled exceptions into
+/// Centralized exception handler converting domain, concurrency, and unhandled exceptions into
 /// RFC 7807 <see cref="ProblemDetails"/> / <see cref="ValidationProblemDetails"/> responses.
 /// </summary>
 public sealed class WorkshopExceptionHandler(
     IProblemDetailsService problemDetailsService,
     ILogger<WorkshopExceptionHandler> logger) : IExceptionHandler
 {
+    private const int SqliteConstraintErrorCode = 19;
+
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext,
         Exception exception,
         CancellationToken cancellationToken)
     {
+        if (exception is OperationCanceledException && httpContext.RequestAborted.IsCancellationRequested)
+        {
+            logger.LogInformation(
+                "Request {Method} {Path} was canceled by the client.",
+                httpContext.Request.Method,
+                httpContext.Request.Path);
+
+            httpContext.Response.StatusCode = StatusCodes.Status499ClientClosedRequest;
+            return true;
+        }
+
         ProblemDetails problemDetails = CreateProblemDetails(httpContext, exception);
 
         if (problemDetails.Status >= StatusCodes.Status500InternalServerError)
@@ -71,6 +87,22 @@ public sealed class WorkshopExceptionHandler(
                 httpContext,
                 transition),
 
+            DbUpdateConcurrencyException => new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "Adatütközés",
+                Detail = "A módosítani kívánt adat időközben megváltozott vagy törlődött. Kérjük, frissítse az oldalt, és próbálja újra.",
+                Instance = httpContext.Request.Path
+            },
+
+            DbUpdateException dbUpdate when IsConstraintConflict(dbUpdate) => new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "Adatütközés",
+                Detail = "A művelet adatbázis-ütközés miatt nem hajtható végre. Ellenőrizze a hivatkozott adatokat, és próbálja újra.",
+                Instance = httpContext.Request.Path
+            },
+
             _ => new ProblemDetails
             {
                 Status = StatusCodes.Status500InternalServerError,
@@ -80,11 +112,18 @@ public sealed class WorkshopExceptionHandler(
             }
         };
 
-    private static ProblemDetails CreateStatusTransitionProblemDetails(
+    private static bool IsConstraintConflict(DbUpdateException exception) =>
+        exception.InnerException is SqliteException { SqliteErrorCode: SqliteConstraintErrorCode };
+
+    private static ValidationProblemDetails CreateStatusTransitionProblemDetails(
         HttpContext httpContext,
         InvalidStatusTransitionException transition)
     {
-        ProblemDetails details = new()
+        ValidationProblemDetails details = new(
+            new Dictionary<string, string[]>(StringComparer.Ordinal)
+            {
+                [nameof(RepairJob.Status)] = [transition.Message]
+            })
         {
             Status = StatusCodes.Status400BadRequest,
             Title = "Érvénytelen állapotváltás",

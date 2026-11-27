@@ -3,6 +3,7 @@ using AutoWorkshop.Api.Domain.Exceptions;
 using AutoWorkshop.Api.Repositories;
 using AutoWorkshop.Api.Services;
 using AutoWorkshop.Contracts.Customers;
+using Microsoft.Extensions.Logging;
 using NSubstitute;
 
 namespace AutoWorkshop.Tests.Services;
@@ -10,8 +11,9 @@ namespace AutoWorkshop.Tests.Services;
 public sealed class CustomerServiceTests
 {
     private readonly ICustomerRepository _customerRepository = Substitute.For<ICustomerRepository>();
+    private readonly ILogger<CustomerService> _logger = Substitute.For<ILogger<CustomerService>>();
 
-    private CustomerService CreateSut() => new(_customerRepository);
+    private CustomerService CreateSut() => new(_customerRepository, _logger);
 
     [Fact]
     public void NullRepository_Constructor_ThrowsArgumentNullException()
@@ -20,7 +22,7 @@ public sealed class CustomerServiceTests
         ICustomerRepository? repository = null;
 
         // Act
-        Action act = () => _ = new CustomerService(repository!);
+        Action act = () => _ = new CustomerService(repository!, _logger);
 
         // Assert
         Assert.Throws<ArgumentNullException>(act);
@@ -84,7 +86,7 @@ public sealed class CustomerServiceTests
             Address = "6720 Szeged, Kárász u. 8.",
             Email = "szabo.gabor@pelda.hu"
         };
-        _customerRepository.GetByIdAsync(7, Arg.Any<CancellationToken>()).Returns(entity);
+        _customerRepository.GetByIdAsync(7, true, Arg.Any<CancellationToken>()).Returns(entity);
         CustomerService sut = CreateSut();
 
         // Act
@@ -98,7 +100,7 @@ public sealed class CustomerServiceTests
     public async Task MissingCustomer_GetByIdAsync_ThrowsEntityNotFoundException()
     {
         // Arrange
-        _customerRepository.GetByIdAsync(99, Arg.Any<CancellationToken>()).Returns((Customer?)null);
+        _customerRepository.GetByIdAsync(99, true, Arg.Any<CancellationToken>()).Returns((Customer?)null);
         CustomerService sut = CreateSut();
 
         // Act & Assert
@@ -242,7 +244,7 @@ public sealed class CustomerServiceTests
             Address = "Régi Cím 1.",
             Email = "regi@pelda.hu"
         };
-        _customerRepository.GetByIdAsync(5, Arg.Any<CancellationToken>()).Returns(existing);
+        _customerRepository.GetByIdAsync(5, false, Arg.Any<CancellationToken>()).Returns(existing);
 
         UpdateCustomerRequest request = new()
         {
@@ -264,7 +266,7 @@ public sealed class CustomerServiceTests
     public async Task MissingCustomer_UpdateAsync_ThrowsEntityNotFoundException()
     {
         // Arrange
-        _customerRepository.GetByIdAsync(123, Arg.Any<CancellationToken>()).Returns((Customer?)null);
+        _customerRepository.GetByIdAsync(123, false, Arg.Any<CancellationToken>()).Returns((Customer?)null);
         UpdateCustomerRequest request = new()
         {
             FullName = "Horváth Márk",
@@ -297,7 +299,7 @@ public sealed class CustomerServiceTests
         // Assert
         Assert.Contains(nameof(Customer.FullName), ex.Errors.Keys);
         Assert.Contains(nameof(Customer.Email), ex.Errors.Keys);
-        await _customerRepository.DidNotReceive().GetByIdAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
+        await _customerRepository.DidNotReceive().GetByIdAsync(Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
         await _customerRepository.DidNotReceive().UpdateAsync(Arg.Any<Customer>(), Arg.Any<CancellationToken>());
     }
 
@@ -312,7 +314,7 @@ public sealed class CustomerServiceTests
             Address = "3525 Miskolc, Széchenyi u. 3.",
             Email = "farkas.dora@pelda.hu"
         };
-        _customerRepository.GetByIdAsync(11, Arg.Any<CancellationToken>()).Returns(existing);
+        _customerRepository.GetByIdAsync(11, false, Arg.Any<CancellationToken>()).Returns(existing);
         CustomerService sut = CreateSut();
 
         // Act
@@ -326,7 +328,7 @@ public sealed class CustomerServiceTests
     public async Task MissingCustomer_DeleteAsync_ThrowsEntityNotFoundExceptionAndSkipsDelete()
     {
         // Arrange
-        _customerRepository.GetByIdAsync(404, Arg.Any<CancellationToken>()).Returns((Customer?)null);
+        _customerRepository.GetByIdAsync(404, false, Arg.Any<CancellationToken>()).Returns((Customer?)null);
         CustomerService sut = CreateSut();
 
         // Act & Assert

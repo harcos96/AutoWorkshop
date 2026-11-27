@@ -15,6 +15,11 @@ public sealed class LicensePlateAttribute : ValidationAttribute
 
     protected override ValidationResult? IsValid(object? value, ValidationContext validationContext)
     {
+        if (value is null || (value is string raw && string.IsNullOrWhiteSpace(raw)))
+        {
+            return ValidationResult.Success;
+        }
+
         if (value is string plate && LicensePlateRules.IsValid(plate))
         {
             return ValidationResult.Success;
