@@ -11,6 +11,10 @@
             {
                 <span>Munkák és munkaóra-becslések betöltése...</span>
             }
+            else if (_loadFailed)
+            {
+                <span>A munkák betöltése sikertelen.</span>
+            }
             else
             {
                 <span>Összesen @_jobs.Count munka (@ActiveJobCount aktív, @CompletedJobCount befejezett)</span>
@@ -41,6 +45,18 @@
 @if (_isLoading)
 {
     <LoadingIndicator Message="Munkák betöltése..." />
+}
+else if (_loadFailed)
+{
+    <div class="aw-card text-center py-5">
+        <h2 class="h5 fw-bold mb-2">A munkák betöltése nem sikerült</h2>
+        <p class="text-muted mb-4">
+            Ellenőrizze a szerverkapcsolatot, majd próbálja meg újra betölteni a munkalistát.
+        </p>
+        <button type="button" class="btn btn-primary" @onclick="LoadJobsAsync">
+            Újrapróbálás
+        </button>
+    </div>
 }
 else if (_jobs.Count == 0)
 {
@@ -153,6 +169,7 @@ else
 @code {
     private List<RepairJobDto> _jobs = [];
     private bool _isLoading = true;
+    private bool _loadFailed;
     private bool _isDeleting;
     private RepairJobDto? _jobPendingDelete;
     private string? _errorMessage;
@@ -183,6 +200,7 @@ else
     private async Task LoadJobsAsync()
     {
         _isLoading = true;
+        _loadFailed = false;
         ClearError();
 
         try
@@ -192,6 +210,7 @@ else
         }
         catch (ApiException ex)
         {
+            _loadFailed = true;
             _errorMessage = ex.Message;
             _errorDetails = ex.ValidationErrors.Count > 0 ? ex.GetAllErrorMessages() : null;
         }

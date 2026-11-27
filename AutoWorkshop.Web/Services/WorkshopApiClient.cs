@@ -72,7 +72,8 @@ public sealed class WorkshopApiClient(HttpClient httpClient) : IWorkshopApiClien
     private async Task<TResponse> GetAsync<TResponse>(string url, CancellationToken cancellationToken)
     {
         using HttpResponseMessage response = await ExecuteAsync(
-            () => httpClient.GetAsync(url, cancellationToken));
+            () => httpClient.GetAsync(url, cancellationToken),
+            cancellationToken);
 
         return await ReadSuccessAsync<TResponse>(response, cancellationToken);
     }
@@ -89,7 +90,8 @@ public sealed class WorkshopApiClient(HttpClient httpClient) : IWorkshopApiClien
         };
 
         using HttpResponseMessage response = await ExecuteAsync(
-            () => httpClient.SendAsync(request, cancellationToken));
+            () => httpClient.SendAsync(request, cancellationToken),
+            cancellationToken);
 
         return await ReadSuccessAsync<TResponse>(response, cancellationToken);
     }
@@ -97,7 +99,8 @@ public sealed class WorkshopApiClient(HttpClient httpClient) : IWorkshopApiClien
     private async Task DeleteAsync(string url, CancellationToken cancellationToken)
     {
         using HttpResponseMessage response = await ExecuteAsync(
-            () => httpClient.DeleteAsync(url, cancellationToken));
+            () => httpClient.DeleteAsync(url, cancellationToken),
+            cancellationToken);
 
         if (!response.IsSuccessStatusCode)
         {
@@ -105,7 +108,9 @@ public sealed class WorkshopApiClient(HttpClient httpClient) : IWorkshopApiClien
         }
     }
 
-    private static async Task<HttpResponseMessage> ExecuteAsync(Func<Task<HttpResponseMessage>> action)
+    private static async Task<HttpResponseMessage> ExecuteAsync(
+        Func<Task<HttpResponseMessage>> action,
+        CancellationToken cancellationToken)
     {
         try
         {
@@ -116,6 +121,13 @@ public sealed class WorkshopApiClient(HttpClient httpClient) : IWorkshopApiClien
             throw new ApiException(
                 HttpStatusCode.ServiceUnavailable,
                 "Nem sikerült kapcsolódni a szerverhez. Ellenőrizze, hogy az AutoWorkshop API fut-e.",
+                innerException: ex);
+        }
+        catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new ApiException(
+                HttpStatusCode.RequestTimeout,
+                "A szerver válasza túllépte az időkorlátot. Kérjük, próbálja újra.",
                 innerException: ex);
         }
     }
@@ -129,10 +141,20 @@ public sealed class WorkshopApiClient(HttpClient httpClient) : IWorkshopApiClien
             throw await ProblemDetailsParser.ParseAsync(response, cancellationToken);
         }
 
-        TResponse? data = await response.Content.ReadFromJsonAsync<TResponse>(JsonOptions, cancellationToken);
-        return data ?? throw new ApiException(
-            HttpStatusCode.InternalServerError,
-            "A szerver üres választ küldött vissza.");
+        try
+        {
+            TResponse? data = await response.Content.ReadFromJsonAsync<TResponse>(JsonOptions, cancellationToken);
+            return data ?? throw new ApiException(
+                HttpStatusCode.InternalServerError,
+                "A szerver üres választ küldött vissza.");
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
+        {
+            throw new ApiException(
+                HttpStatusCode.BadGateway,
+                "A szerver érvénytelen formátumú választ küldött vissza.",
+                innerException: ex);
+        }
     }
 
     private static JsonSerializerOptions CreateJsonOptions()

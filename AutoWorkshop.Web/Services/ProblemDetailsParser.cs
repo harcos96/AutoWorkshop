@@ -29,7 +29,8 @@ public static class ProblemDetailsParser
 
                     string message = !string.IsNullOrWhiteSpace(detail)
                         ? detail
-                        : !string.IsNullOrWhiteSpace(title)
+                        : !string.IsNullOrWhiteSpace(title) &&
+                          !string.Equals(title.Trim(), "One or more validation errors occurred.", StringComparison.OrdinalIgnoreCase)
                             ? title
                             : GetDefaultMessage(response.StatusCode);
 

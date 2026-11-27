@@ -2,6 +2,7 @@
 @implements IDisposable
 @inject IWorkshopApiClient ApiClient
 @inject NavigationManager Navigation
+@inject TimeProvider TimeProvider
 
 <PageTitle>Új munka felvétele – AutoWorkshop</PageTitle>
 
@@ -24,6 +25,21 @@
 {
     <LoadingIndicator Message="Ügyfelek betöltése..." />
 }
+else if (_loadFailed)
+{
+    <div class="aw-card text-center py-5">
+        <h2 class="h5 fw-bold mb-2">Az ügyféllista betöltése nem sikerült</h2>
+        <p class="text-muted mb-4">
+            Ellenőrizze a szerverkapcsolatot, majd próbálja meg újra betölteni az ügyfeleket.
+        </p>
+        <div class="d-flex justify-content-center flex-wrap gap-2">
+            <button type="button" class="btn btn-primary" @onclick="LoadCustomersAsync">
+                Újrapróbálás
+            </button>
+            <a class="btn btn-outline-secondary" href="repair-jobs">Vissza a munkákhoz</a>
+        </div>
+    </div>
+}
 else if (_customers.Count == 0)
 {
     <div class="aw-card text-center py-5">
@@ -37,7 +53,7 @@ else if (_customers.Count == 0)
 else
 {
     <div class="aw-card" style="max-width: 780px;">
-        <EditForm EditContext="_editContext" OnValidSubmit="HandleCreateAsync">
+        <EditForm EditContext="_editContext" OnValidSubmit="HandleCreateAsync" novalidate>
             <DataAnnotationsValidator />
 
             <div class="row g-3">
@@ -79,9 +95,10 @@ else
                     <InputNumber id="job-year"
                                  class="form-control"
                                  min="@ManufactureYearAttribute.MinYear"
-                                 max="@DateTime.Today.Year"
+                                 max="@CurrentYear"
+                                 ParsingErrorMessage="A gyártási év megadása kötelező (egész szám)."
                                  @bind-Value="_model.ManufactureYear" />
-                    <div class="form-text">@ManufactureYearAttribute.MinYear – @DateTime.Today.Year között</div>
+                    <div class="form-text">@ManufactureYearAttribute.MinYear – @CurrentYear között</div>
                     <ValidationMessage For="() => _model.ManufactureYear" />
                 </div>
 
@@ -91,6 +108,7 @@ else
                                  class="form-control"
                                  min="1"
                                  max="10"
+                                 ParsingErrorMessage="A hiba súlyossága kötelező (1 és 10 közötti egész szám)."
                                  @bind-Value="_model.Severity" />
                     <div class="form-text">1: enyhe – 10: kritikus</div>
                     <ValidationMessage For="() => _model.Severity" />
@@ -140,7 +158,6 @@ else
 
     private readonly CreateRepairJobRequest _model = new()
     {
-        ManufactureYear = DateTime.Today.Year,
         Category = RepairCategory.Bodywork,
         Severity = 5
     };
@@ -149,41 +166,62 @@ else
     private ValidationMessageStore _serverMessages = default!;
     private List<CustomerDto> _customers = [];
     private bool _isLoading = true;
+    private bool _loadFailed;
     private bool _isSubmitting;
     private string? _errorMessage;
     private IReadOnlyList<string>? _errorDetails;
 
+    private int CurrentYear => TimeProvider.GetUtcNow().Year;
+
     protected override void OnInitialized()
     {
+        _model.ManufactureYear = CurrentYear;
         _editContext = new EditContext(_model);
         _serverMessages = new ValidationMessageStore(_editContext);
         _editContext.OnFieldChanged += HandleFieldChanged;
     }
 
+    protected override void OnParametersSet()
+    {
+        ApplyPreselectedCustomer();
+    }
+
     protected override async Task OnInitializedAsync()
     {
+        await LoadCustomersAsync();
+    }
+
+    private async Task LoadCustomersAsync()
+    {
         _isLoading = true;
+        _loadFailed = false;
         ClearErrors();
 
         try
         {
             IReadOnlyList<CustomerDto> customers = await ApiClient.GetCustomersAsync();
             _customers = customers.ToList();
-
-            if (PreselectedCustomerId.HasValue &&
-                _customers.Any(customer => customer.Id == PreselectedCustomerId.Value))
-            {
-                _model.CustomerId = PreselectedCustomerId.Value;
-            }
+            ApplyPreselectedCustomer();
         }
         catch (ApiException ex)
         {
+            _loadFailed = true;
+            _customers = [];
             _errorMessage = ex.Message;
             _errorDetails = ex.ValidationErrors.Count > 0 ? ex.GetAllErrorMessages() : null;
         }
         finally
         {
             _isLoading = false;
+        }
+    }
+
+    private void ApplyPreselectedCustomer()
+    {
+        if (PreselectedCustomerId.HasValue &&
+            _customers.Any(customer => customer.Id == PreselectedCustomerId.Value))
+        {
+            _model.CustomerId = PreselectedCustomerId.Value;
         }
     }
 

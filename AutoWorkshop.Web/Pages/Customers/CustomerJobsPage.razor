@@ -43,6 +43,21 @@
 {
     <LoadingIndicator Message="Ügyfél és munkák betöltése..." />
 }
+else if (_loadFailed)
+{
+    <div class="aw-card text-center py-5">
+        <h2 class="h5 fw-bold mb-2">Az ügyfél munkáinak betöltése nem sikerült</h2>
+        <p class="text-muted mb-4">
+            Ellenőrizze a szerverkapcsolatot, vagy próbálja újra a betöltést.
+        </p>
+        <div class="d-flex justify-content-center flex-wrap gap-2">
+            <button type="button" class="btn btn-primary" @onclick="LoadDataAsync">
+                Újrapróbálás
+            </button>
+            <a class="btn btn-outline-secondary" href="customers">Vissza az ügyfelekhez</a>
+        </div>
+    </div>
+}
 else if (_customer is not null)
 {
     <div class="aw-card mb-4">
@@ -83,12 +98,12 @@ else if (_customer is not null)
                         <tr>
                             <th>Azonosító</th>
                             <th>Rendszám</th>
-                            <th>Évjárat</th>
+                            <th>Gyártási év</th>
                             <th>Kategória</th>
                             <th>Hibaleírás</th>
                             <th>Súlyosság</th>
                             <th>Állapot</th>
-                            <th>Becsült óra</th>
+                            <th>Becsült munkaóra</th>
                             <th class="text-end">Műveletek</th>
                         </tr>
                     </thead>
@@ -105,7 +120,7 @@ else if (_customer is not null)
                                     @if (!string.IsNullOrWhiteSpace(job.RepairLog))
                                     {
                                         <div class="small text-muted mt-1">
-                                            <strong>Napló:</strong> @job.RepairLog
+                                            <strong>Javítási napló:</strong> @job.RepairLog
                                         </div>
                                     }
                                 </td>
@@ -149,6 +164,7 @@ else if (_customer is not null)
     private CustomerDto? _customer;
     private List<RepairJobDto> _jobs = [];
     private bool _isLoading = true;
+    private bool _loadFailed;
     private bool _isDeleting;
     private RepairJobDto? _jobPendingDelete;
     private string? _errorMessage;
@@ -167,6 +183,7 @@ else if (_customer is not null)
     private async Task LoadDataAsync()
     {
         _isLoading = true;
+        _loadFailed = false;
         ClearError();
 
         try
@@ -177,6 +194,7 @@ else if (_customer is not null)
         }
         catch (ApiException ex)
         {
+            _loadFailed = true;
             _customer = null;
             _jobs = [];
             _errorMessage = ex.Message;

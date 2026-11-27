@@ -1,6 +1,6 @@
 @implements IDisposable
 
-<EditForm EditContext="_editContext" OnValidSubmit="HandleValidSubmitAsync">
+<EditForm EditContext="_editContext" OnValidSubmit="HandleValidSubmitAsync" novalidate>
     <DataAnnotationsValidator />
 
     <AlertBanner Message="@ErrorMessage"

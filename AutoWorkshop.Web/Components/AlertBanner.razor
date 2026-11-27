@@ -7,10 +7,10 @@
                 <div class="fw-semibold">@Message</div>
             }
 
-            @if (Details is { Count: > 0 })
+            @if (ShouldShowDetails)
             {
                 <ul class="mb-0 mt-1 ps-3">
-                    @foreach (string detail in Details)
+                    @foreach (string detail in Details!)
                     {
                         <li>@detail</li>
                     }
@@ -46,6 +46,12 @@
     public EventCallback OnDismiss { get; set; }
 
     private bool HasContent => !string.IsNullOrWhiteSpace(Message) || (Details is { Count: > 0 });
+
+    private bool ShouldShowDetails =>
+        Details is { Count: > 0 } &&
+        !(Details.Count == 1 &&
+          !string.IsNullOrWhiteSpace(Message) &&
+          string.Equals(Details[0].Trim(), Message.Trim(), StringComparison.OrdinalIgnoreCase));
 
     private string AlertCssClass => Kind switch
     {

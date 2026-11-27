@@ -1,7 +1,10 @@
 @page "/repair-jobs/{Id:int}/edit"
+@using System.ComponentModel.DataAnnotations
 @implements IDisposable
 @inject IWorkshopApiClient ApiClient
 @inject NavigationManager Navigation
+@inject TimeProvider TimeProvider
+@inject IServiceProvider Services
 
 <PageTitle>Munka szerkesztése – AutoWorkshop</PageTitle>
 
@@ -32,7 +35,7 @@ else if (_loadFailed)
 else
 {
     <div class="aw-card" style="max-width: 780px;">
-        <EditForm EditContext="_editContext" OnValidSubmit="HandleUpdateAsync">
+        <EditForm EditContext="_editContext" OnValidSubmit="HandleUpdateAsync" novalidate>
             <DataAnnotationsValidator />
 
             <AlertBanner Message="@_errorMessage"
@@ -91,9 +94,10 @@ else
                     <InputNumber id="edit-job-year"
                                  class="form-control"
                                  min="@ManufactureYearAttribute.MinYear"
-                                 max="@DateTime.Today.Year"
+                                 max="@CurrentYear"
+                                 ParsingErrorMessage="A gyártási év megadása kötelező (egész szám)."
                                  @bind-Value="_model.ManufactureYear" />
-                    <div class="form-text">@ManufactureYearAttribute.MinYear – @DateTime.Today.Year között</div>
+                    <div class="form-text">@ManufactureYearAttribute.MinYear – @CurrentYear között</div>
                     <ValidationMessage For="() => _model.ManufactureYear" />
                 </div>
 
@@ -103,6 +107,7 @@ else
                                  class="form-control"
                                  min="1"
                                  max="10"
+                                 ParsingErrorMessage="A hiba súlyossága kötelező (1 és 10 közötti egész szám)."
                                  @bind-Value="_model.Severity" />
                     <div class="form-text">1: enyhe – 10: kritikus</div>
                     <ValidationMessage For="() => _model.Severity" />
@@ -172,6 +177,9 @@ else
 }
 
 @code {
+    private const string RequiredRepairLogMessage =
+        "Befejezett állapothoz a javítási napló kitöltése kötelező.";
+
     private static readonly RepairCategory[] Categories = Enum.GetValues<RepairCategory>();
 
     [Parameter]
@@ -180,6 +188,7 @@ else
     private UpdateRepairJobRequest _model = new();
     private EditContext? _editContext;
     private ValidationMessageStore? _serverMessages;
+    private ValidationMessageStore? _clientMessages;
     private List<CustomerDto> _customers = [];
     private IReadOnlyList<RepairStatus> _allowedStatuses = [];
     private RepairStatus _originalStatus;
@@ -189,6 +198,8 @@ else
     private bool _isSubmitting;
     private string? _errorMessage;
     private IReadOnlyList<string>? _errorDetails;
+
+    private int CurrentYear => TimeProvider.GetUtcNow().Year;
 
     private bool IsRepairLogRequired => _model.Status == RepairStatus.Completed;
 
@@ -241,28 +252,88 @@ else
         if (_editContext is not null)
         {
             _editContext.OnFieldChanged -= HandleFieldChanged;
+            _editContext.OnValidationRequested -= HandleValidationRequested;
         }
 
         _editContext = new EditContext(model);
         _serverMessages = new ValidationMessageStore(_editContext);
+        _clientMessages = new ValidationMessageStore(_editContext);
         _editContext.OnFieldChanged += HandleFieldChanged;
+        _editContext.OnValidationRequested += HandleValidationRequested;
     }
 
     private void HandleFieldChanged(object? sender, FieldChangedEventArgs args)
     {
-        if (_editContext is null || _serverMessages is null)
+        if (_editContext is null || _serverMessages is null || _clientMessages is null)
         {
             return;
         }
 
         _serverMessages.Clear(args.FieldIdentifier);
 
+        FieldIdentifier repairLogField = _editContext.Field(nameof(UpdateRepairJobRequest.RepairLog));
         if (args.FieldIdentifier.FieldName == nameof(UpdateRepairJobRequest.Status))
         {
-            _serverMessages.Clear(_editContext.Field(nameof(UpdateRepairJobRequest.RepairLog)));
+            _serverMessages.Clear(repairLogField);
+            // Trigger field-level revalidation on RepairLog so stale DataAnnotationsValidator
+            // errors clear immediately when leaving Completed status.
+            _editContext.NotifyFieldChanged(repairLogField);
+            return;
+        }
+
+        if (args.FieldIdentifier.FieldName == nameof(UpdateRepairJobRequest.RepairLog))
+        {
+            ValidateRepairLogField(repairLogField);
         }
 
         _editContext.NotifyValidationStateChanged();
+    }
+
+    private void HandleValidationRequested(object? sender, ValidationRequestedEventArgs args)
+    {
+        if (_editContext is null || _clientMessages is null)
+        {
+            return;
+        }
+
+        FieldIdentifier repairLogField = _editContext.Field(nameof(UpdateRepairJobRequest.RepairLog));
+        _clientMessages.Clear(repairLogField);
+
+        if (_model.Status == RepairStatus.Completed && string.IsNullOrWhiteSpace(_model.RepairLog))
+        {
+            ValidationContext validationContext = new(_model, Services, items: null);
+            List<ValidationResult> validationResults = [];
+            bool isValid = Validator.TryValidateObject(
+                _model,
+                validationContext,
+                validationResults,
+                validateAllProperties: true);
+
+            // DataAnnotationsValidator skips IValidatableObject when another property fails;
+            // report the missing RepairLog here so unrelated field errors cannot mask it.
+            if (!isValid &&
+                !validationResults.Any(result => result.MemberNames.Contains(nameof(UpdateRepairJobRequest.RepairLog))))
+            {
+                _clientMessages.Add(repairLogField, RequiredRepairLogMessage);
+            }
+        }
+
+        _editContext.NotifyValidationStateChanged();
+    }
+
+    private void ValidateRepairLogField(FieldIdentifier repairLogField)
+    {
+        if (_clientMessages is null)
+        {
+            return;
+        }
+
+        _clientMessages.Clear(repairLogField);
+
+        if (_model.Status == RepairStatus.Completed && string.IsNullOrWhiteSpace(_model.RepairLog))
+        {
+            _clientMessages.Add(repairLogField, RequiredRepairLogMessage);
+        }
     }
 
     private async Task HandleUpdateAsync()
@@ -323,6 +394,7 @@ else
         if (_editContext is not null)
         {
             _editContext.OnFieldChanged -= HandleFieldChanged;
+            _editContext.OnValidationRequested -= HandleValidationRequested;
         }
     }
 }
