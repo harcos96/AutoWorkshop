@@ -23,7 +23,7 @@ h1, h2, h3, h4 {
     color: var(--aw-ink);
 }
 
-/* Boot screen */
+/* Betöltő képernyő */
 .aw-boot-screen {
     min-height: 100vh;
     display: flex;
@@ -55,7 +55,7 @@ h1, h2, h3, h4 {
     }
 }
 
-/* Cards & layout panels */
+/* Kártyák és panelek */
 .aw-hero {
     background: linear-gradient(135deg, #0f172a 0%, #1e293b 70%, #334155 100%);
     color: #f8fafc;
@@ -126,7 +126,7 @@ h1, h2, h3, h4 {
     height: 100%;
 }
 
-/* Badges */
+/* Állapot- és kategória jelvények */
 .aw-badge {
     display: inline-flex;
     align-items: center;
@@ -178,7 +178,7 @@ h1, h2, h3, h4 {
     white-space: nowrap;
 }
 
-/* Tables */
+/* Táblázatok */
 .aw-table-wrap {
     overflow-x: auto;
 }
@@ -215,7 +215,7 @@ h1, h2, h3, h4 {
     background-color: #f8fafc;
 }
 
-/* Forms & Blazor validation */
+/* Űrlapok és Blazor validáció */
 .form-label {
     font-weight: 600;
     font-size: 0.9rem;
@@ -236,7 +236,7 @@ h1, h2, h3, h4 {
     margin-top: 0.25rem;
 }
 
-/* Modal backdrop */
+/* Törlés megerősítő ablak háttere */
 .aw-modal-backdrop {
     position: fixed;
     inset: 0;
@@ -257,7 +257,7 @@ h1, h2, h3, h4 {
     box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25);
 }
 
-/* Blazor unhandled error banner */
+/* Blazor váratlan hiba sáv */
 #blazor-error-ui {
     background: #fef2f2;
     color: #991b1b;

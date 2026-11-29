@@ -7,9 +7,7 @@ using AutoWorkshop.Contracts.Validation;
 
 namespace AutoWorkshop.Api.Services;
 
-/// <summary>
-/// Domain service enforcing customer validation, trimming, and CRUD workflows.
-/// </summary>
+// Ügyfelek üzleti szabályai: validáció, Trim normalizálás és CRUD műveletek
 public sealed class CustomerService : ICustomerService
 {
     private const int MaxFullNameLength = 200;

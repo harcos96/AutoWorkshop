@@ -7,9 +7,7 @@ using AutoWorkshop.Contracts.RepairJobs;
 
 namespace AutoWorkshop.Web.Services;
 
-/// <summary>
-/// Typed HTTP client wrapper for all AutoWorkshop REST endpoints with RFC 7807 error parsing.
-/// </summary>
+// Típusos HTTP kliens az API hívásokhoz (hálózati, timeout és JSON hibákat is magyar ApiException-re fordít)
 public sealed class WorkshopApiClient(HttpClient httpClient) : IWorkshopApiClient
 {
     private static readonly JsonSerializerOptions JsonOptions = CreateJsonOptions();

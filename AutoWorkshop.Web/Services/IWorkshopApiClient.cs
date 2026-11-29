@@ -3,9 +3,7 @@ using AutoWorkshop.Contracts.RepairJobs;
 
 namespace AutoWorkshop.Web.Services;
 
-/// <summary>
-/// Typed HTTP client contract for communicating with the AutoWorkshop REST API.
-/// </summary>
+// A frontend HTTP kliens interfésze az API végpontjaihoz
 public interface IWorkshopApiClient
 {
     Task<IReadOnlyList<CustomerDto>> GetCustomersAsync(CancellationToken cancellationToken = default);

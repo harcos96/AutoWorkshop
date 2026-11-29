@@ -1,8 +1,6 @@
 namespace AutoWorkshop.Tests.TestDoubles;
 
-/// <summary>
-/// Deterministic <see cref="TimeProvider"/> test double returning a fixed UTC timestamp.
-/// </summary>
+// Rögzített dátumot visszaadó TimeProvider a tesztekhez (így nem romlanak el évváltáskor)
 public sealed class FixedTimeProvider : TimeProvider
 {
     private readonly DateTimeOffset _utcNow;

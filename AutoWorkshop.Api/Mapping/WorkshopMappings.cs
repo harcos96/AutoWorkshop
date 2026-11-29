@@ -4,9 +4,7 @@ using AutoWorkshop.Contracts.RepairJobs;
 
 namespace AutoWorkshop.Api.Mapping;
 
-/// <summary>
-/// Explicit, reflection-free mapping extensions between domain entities and public DTO contracts.
-/// </summary>
+// Entitás -> DTO átalakító metódusok (egyszerű, direkt leképezés)
 public static class WorkshopMappings
 {
     public static CustomerDto ToDto(this Customer customer)

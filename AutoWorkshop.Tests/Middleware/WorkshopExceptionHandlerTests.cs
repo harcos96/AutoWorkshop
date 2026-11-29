@@ -11,6 +11,7 @@ using NSubstitute;
 
 namespace AutoWorkshop.Tests.Middleware;
 
+// Központi hibakezelő tesztek: 404, 400, 409, 499, 500 válaszok és naplózási szintek ellenőrzése
 public sealed class WorkshopExceptionHandlerTests
 {
     private readonly IProblemDetailsService _problemDetailsService = Substitute.For<IProblemDetailsService>();

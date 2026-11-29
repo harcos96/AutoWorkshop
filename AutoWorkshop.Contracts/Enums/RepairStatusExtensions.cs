@@ -1,8 +1,6 @@
 namespace AutoWorkshop.Contracts.Enums;
 
-/// <summary>
-/// Forward-only workflow transition helpers for <see cref="RepairStatus"/>.
-/// </summary>
+// Állapotgép segédmetódusok a munkákhoz
 public static class RepairStatusExtensions
 {
     private static readonly RepairStatus[] AllStatuses =
@@ -12,16 +10,11 @@ public static class RepairStatusExtensions
         RepairStatus.Completed
     ];
 
-    /// <summary>
-    /// Returns true if transitioning from <paramref name="current"/> to <paramref name="target"/>
-    /// stays in the same state or advances forward along the workflow.
-    /// </summary>
+    // Csak azonos állapotban maradás vagy előrelépés engedélyezett, visszalépés tilos
     public static bool CanTransitionTo(this RepairStatus current, RepairStatus target) =>
         Enum.IsDefined(current) && Enum.IsDefined(target) && target >= current;
 
-    /// <summary>
-    /// Returns all valid current and forward target statuses reachable from <paramref name="current"/>.
-    /// </summary>
+    // A lenyíló menübe csak az aktuális és a későbbi állapotok kerülnek
     public static IReadOnlyList<RepairStatus> GetAllowedStatuses(this RepairStatus current)
     {
         if (!Enum.IsDefined(current))
@@ -32,9 +25,7 @@ public static class RepairStatusExtensions
         return AllStatuses.Where(status => status >= current).ToArray();
     }
 
-    /// <summary>
-    /// Returns true when the job counts toward active workshop workload (not yet completed).
-    /// </summary>
+    // Aktívnak számít minden nem befejezett munka (ez kell a leterheltség számításához)
     public static bool IsActive(this RepairStatus status) =>
         Enum.IsDefined(status) && status != RepairStatus.Completed;
 }

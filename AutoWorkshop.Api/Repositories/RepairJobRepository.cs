@@ -5,13 +5,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AutoWorkshop.Api.Repositories;
 
-/// <summary>
-/// EF Core SQLite implementation of <see cref="IRepairJobRepository"/>.
-/// </summary>
+// Munkák EF Core SQLite adatelérése
 public sealed class RepairJobRepository(WorkshopDbContext dbContext) : IRepairJobRepository
 {
     public async Task<IReadOnlyList<RepairJob>> GetAllAsync(CancellationToken cancellationToken = default)
     {
+        // Include betölti az ügyfelet egyetlen JOIN-nal (elkerüli az N+1 lekérdezést)
         return await dbContext.RepairJobs
             .AsNoTracking()
             .Include(job => job.Customer)
@@ -52,6 +51,7 @@ public sealed class RepairJobRepository(WorkshopDbContext dbContext) : IRepairJo
             .ToListAsync(cancellationToken);
     }
 
+    // Megszámolja a még nem befejezett munkákat a dinamikus leterheltséghez
     public async Task<int> CountActiveAsync(CancellationToken cancellationToken = default)
     {
         return await dbContext.RepairJobs

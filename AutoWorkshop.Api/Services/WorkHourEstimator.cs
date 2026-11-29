@@ -4,10 +4,7 @@ using AutoWorkshop.Contracts.Validation;
 
 namespace AutoWorkshop.Api.Services;
 
-/// <summary>
-/// Deterministic work-hour estimation service implementing
-/// <c>categoryBaseHours * ageWeight * severityWeight * workloadWeight</c>.
-/// </summary>
+// Munkaóra-becslés képlete: alapóra * járműkor súly * súlyosság * aktuális leterheltség
 public sealed class WorkHourEstimator : IWorkHourEstimator
 {
     private readonly TimeProvider _timeProvider;
@@ -29,6 +26,7 @@ public sealed class WorkHourEstimator : IWorkHourEstimator
         decimal severityWeight = GetSeverityWeight(severity);
         decimal workloadWeight = GetWorkloadWeight(activeJobCount);
 
+        // Decimal-t használunk a pontos kerekítéshez (2 tizedesjegy, felfelé kerekítés .xx5-nél)
         decimal rawHours = baseHours * ageWeight * severityWeight * workloadWeight;
         return Math.Round(rawHours, 2, MidpointRounding.AwayFromZero);
     }

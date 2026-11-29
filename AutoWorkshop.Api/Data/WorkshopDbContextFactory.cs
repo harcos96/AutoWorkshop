@@ -3,9 +3,7 @@ using Microsoft.EntityFrameworkCore.Design;
 
 namespace AutoWorkshop.Api.Data;
 
-/// <summary>
-/// Design-time factory enabling EF Core CLI migration commands without booting the web host.
-/// </summary>
+// Csak a dotnet-ef migrációs parancsokhoz kell, hogy a webes szerver indítása nélkül is működjön
 public sealed class WorkshopDbContextFactory : IDesignTimeDbContextFactory<WorkshopDbContext>
 {
     public WorkshopDbContext CreateDbContext(string[] args)

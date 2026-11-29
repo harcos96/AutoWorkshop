@@ -3,9 +3,7 @@ using AutoWorkshop.Contracts.Validation;
 
 namespace AutoWorkshop.Contracts.Customers;
 
-/// <summary>
-/// Request payload for registering a new customer.
-/// </summary>
+// Új ügyfél felvételéhez használt adatmodell (Id-t nem kérünk, azt az adatbázis generálja)
 public sealed class CreateCustomerRequest
 {
     [Display(Name = "Ügyfél neve")]

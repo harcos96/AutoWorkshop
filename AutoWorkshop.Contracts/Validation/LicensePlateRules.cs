@@ -2,10 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace AutoWorkshop.Contracts.Validation;
 
-/// <summary>
-/// Centralizes Hungarian license plate format validation and normalization rules,
-/// supporting both classic (<c>XXX-YYY</c>) and modern 2022+ (<c>XX XX-YYY</c>) plates.
-/// </summary>
+// Magyar rendszám szabályok egy helyen: régi (ABC-123) és új 2022-es (AA BB-123) formátum
 public static partial class LicensePlateRules
 {
     public const string FormatDescription = "XXX-YYY (pl. ABC-123) vagy XX XX-YYY (pl. AA BB-123)";
@@ -22,6 +19,7 @@ public static partial class LicensePlateRules
     [GeneratedRegex(" +", RegexOptions.CultureInvariant)]
     private static partial Regex MultipleSpacesRegex();
 
+    // Levágja a szélső szóközöket és a többszörös szóközöket egyre tömöríti
     public static string Normalize(string licensePlate)
     {
         ArgumentNullException.ThrowIfNull(licensePlate);

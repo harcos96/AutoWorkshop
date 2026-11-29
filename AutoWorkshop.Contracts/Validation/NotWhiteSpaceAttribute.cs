@@ -2,9 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace AutoWorkshop.Contracts.Validation;
 
-/// <summary>
-/// Validates that a string value is not null, empty, or composed solely of whitespace characters.
-/// </summary>
+// Nem enged üres vagy csupa szóköz szöveget a kötelező mezőknél
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field | AttributeTargets.Parameter)]
 public sealed class NotWhiteSpaceAttribute : ValidationAttribute
 {

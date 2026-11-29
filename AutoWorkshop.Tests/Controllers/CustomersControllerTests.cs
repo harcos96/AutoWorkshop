@@ -8,6 +8,7 @@ using NSubstitute;
 
 namespace AutoWorkshop.Tests.Controllers;
 
+// Ügyfél kontroller tesztek (HTTP válaszok és service delegálás ellenőrzése)
 public sealed class CustomersControllerTests
 {
     private readonly ICustomerService _customerService = Substitute.For<ICustomerService>();

@@ -4,13 +4,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AutoWorkshop.Api.Repositories;
 
-/// <summary>
-/// EF Core SQLite implementation of <see cref="ICustomerRepository"/>.
-/// </summary>
+// Ügyfelek EF Core SQLite adatelérése
 public sealed class CustomerRepository(WorkshopDbContext dbContext) : ICustomerRepository
 {
     public async Task<IReadOnlyList<Customer>> GetAllAsync(CancellationToken cancellationToken = default)
     {
+        // Csak olvasás, ezért AsNoTracking-gel gyorsabb
         return await dbContext.Customers
             .AsNoTracking()
             .OrderBy(customer => customer.FullName)

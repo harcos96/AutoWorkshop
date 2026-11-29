@@ -2,9 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace AutoWorkshop.Contracts.Validation;
 
-/// <summary>
-/// Validates that a vehicle manufacture year is between 1900 and the current UTC year (inclusive).
-/// </summary>
+// Gyártási év ellenőrzés: 1900 és az aktuális UTC év között lehet (TimeProvider-t használ)
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field | AttributeTargets.Parameter)]
 public sealed class ManufactureYearAttribute : ValidationAttribute
 {

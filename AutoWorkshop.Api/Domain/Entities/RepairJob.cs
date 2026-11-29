@@ -2,9 +2,7 @@ using AutoWorkshop.Contracts.Enums;
 
 namespace AutoWorkshop.Api.Domain.Entities;
 
-/// <summary>
-/// Persisted workshop repair job linked to an existing <see cref="Customer"/>.
-/// </summary>
+// Adatbázisban tárolt javítási munka – mindig létező ügyfélhez kapcsolódik
 public class RepairJob
 {
     public int Id { get; set; }

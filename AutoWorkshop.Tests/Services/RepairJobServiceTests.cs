@@ -11,6 +11,7 @@ using NSubstitute;
 
 namespace AutoWorkshop.Tests.Services;
 
+// Munka service egységtesztek (dinamikus munkaóra, egyirányú állapotváltás, kötelező napló)
 public sealed class RepairJobServiceTests
 {
     private const int ReferenceYear = 2026;

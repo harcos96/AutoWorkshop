@@ -5,10 +5,7 @@ using AutoWorkshop.Contracts.Validation;
 
 namespace AutoWorkshop.Contracts.RepairJobs;
 
-/// <summary>
-/// Request payload for registering a new repair job. New jobs always start in
-/// <see cref="RepairStatus.Registered"/>.
-/// </summary>
+// Új munka felvétele (státuszt nem kérünk, mindig Felvett Munka állapotban indul)
 public sealed class CreateRepairJobRequest
 {
     [Display(Name = "Ügyfél")]

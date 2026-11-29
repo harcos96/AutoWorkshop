@@ -1,8 +1,6 @@
 namespace AutoWorkshop.Api.Domain.Exceptions;
 
-/// <summary>
-/// Thrown when a requested domain entity cannot be found by its identifier.
-/// </summary>
+// Akkor dobjuk, ha az adott ID-val nem létezik ügyfél vagy munka (404-re fordul)
 public sealed class EntityNotFoundException : WorkshopException
 {
     public string EntityName { get; }

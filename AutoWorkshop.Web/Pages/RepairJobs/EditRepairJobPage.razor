@@ -1,3 +1,4 @@
+@* Munka szerkesztése: csak előre engedő állapotváltás + Befejezett állapotnál kötelező javítási napló *@
 @page "/repair-jobs/{Id:int}/edit"
 @using System.ComponentModel.DataAnnotations
 @implements IDisposable
@@ -275,8 +276,7 @@ else
         if (args.FieldIdentifier.FieldName == nameof(UpdateRepairJobRequest.Status))
         {
             _serverMessages.Clear(repairLogField);
-            // Trigger field-level revalidation on RepairLog so stale DataAnnotationsValidator
-            // errors clear immediately when leaving Completed status.
+            // Újraellenőrizzük a napló mezőt is, hogy Befejezettből visszaváltva rögtön eltűnjön a hiba
             _editContext.NotifyFieldChanged(repairLogField);
             return;
         }
@@ -309,8 +309,8 @@ else
                 validationResults,
                 validateAllProperties: true);
 
-            // DataAnnotationsValidator skips IValidatableObject when another property fails;
-            // report the missing RepairLog here so unrelated field errors cannot mask it.
+            // Ha más mező hibás, a DataAnnotationsValidator nem futtatja le az IValidatableObject-et,
+            // ezért itt külön jelezzük a hiányzó naplót, hogy ne maradjon el a hibaüzenet
             if (!isValid &&
                 !validationResults.Any(result => result.MemberNames.Contains(nameof(UpdateRepairJobRequest.RepairLog))))
             {

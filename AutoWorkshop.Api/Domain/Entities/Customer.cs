@@ -1,8 +1,6 @@
 namespace AutoWorkshop.Api.Domain.Entities;
 
-/// <summary>
-/// Persisted workshop customer entity with a one-to-many relationship to repair jobs.
-/// </summary>
+// Adatbázisban tárolt ügyfél entitás (egy ügyfélhez több javítási munka is tartozhat)
 public class Customer
 {
     public int Id { get; set; }

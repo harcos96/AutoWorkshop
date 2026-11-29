@@ -4,9 +4,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace AutoWorkshop.Api.Data.Configurations;
 
-/// <summary>
-/// Fluent EF Core table, relationship and index mapping for <see cref="RepairJob"/>.
-/// </summary>
+// RepairJobs tábla leképezése: idegen kulcs az ügyfélre kaszkádolt törléssel
 public sealed class RepairJobConfiguration : IEntityTypeConfiguration<RepairJob>
 {
     public void Configure(EntityTypeBuilder<RepairJob> builder)

@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace AutoWorkshop.Api.Controllers;
 
+// Ügyfelek REST végpontjai – üzleti logika itt nincs, minden a service rétegben fut
 [ApiController]
 [Route("api/customers")]
 public sealed class CustomersController(

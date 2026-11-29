@@ -8,10 +8,7 @@ using AutoWorkshop.Contracts.Validation;
 
 namespace AutoWorkshop.Api.Services;
 
-/// <summary>
-/// Domain service managing repair jobs, customer association, forward-only workflow transitions,
-/// mandatory completion logs, and dynamic workload-aware work-hour estimation.
-/// </summary>
+// Munkák üzleti logikája: validáció, egyirányú állapotgép, kötelező napló és dinamikus munkaóra-becslés
 public sealed class RepairJobService : IRepairJobService
 {
     private const int MaxLicensePlateLength = 20;
@@ -263,6 +260,7 @@ public sealed class RepairJobService : IRepairJobService
 
     public async Task DeleteAsync(int id, CancellationToken cancellationToken = default)
     {
+        // Törlésnél nem kell betölteni a kapcsolódó ügyfelet (felesleges JOIN elkerülése)
         RepairJob existing = await _repairJobRepository.GetByIdAsync(
                 id,
                 asNoTracking: false,

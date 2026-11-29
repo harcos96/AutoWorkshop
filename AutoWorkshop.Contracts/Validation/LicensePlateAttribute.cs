@@ -2,9 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace AutoWorkshop.Contracts.Validation;
 
-/// <summary>
-/// Validates vehicle license plates using <see cref="LicensePlateRules"/>.
-/// </summary>
+// Rendszám formátum validátor (üresre továbbengedi, azt a NotWhiteSpace fogja meg)
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field | AttributeTargets.Parameter)]
 public sealed class LicensePlateAttribute : ValidationAttribute
 {

@@ -2,10 +2,7 @@ using AutoWorkshop.Contracts.RepairJobs;
 
 namespace AutoWorkshop.Api.Services;
 
-/// <summary>
-/// Application service contract for repair job CRUD operations, forward-only status workflow,
-/// and dynamic work-hour estimation.
-/// </summary>
+// Javítási munkák üzleti logika interfész (CRUD, állapotváltás, munkaóra-becslés)
 public interface IRepairJobService
 {
     Task<IReadOnlyList<RepairJobDto>> GetAllAsync(CancellationToken cancellationToken = default);

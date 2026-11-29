@@ -3,9 +3,7 @@ using System.Text.Json;
 
 namespace AutoWorkshop.Web.Services;
 
-/// <summary>
-/// Parses RFC 7807 ProblemDetails and ValidationProblemDetails payloads into <see cref="ApiException"/>.
-/// </summary>
+// Az API ProblemDetails / ValidationProblemDetails JSON válaszait alakítja ApiException-né
 public static class ProblemDetailsParser
 {
     public static async Task<ApiException> ParseAsync(
@@ -39,7 +37,7 @@ public static class ProblemDetailsParser
             }
             catch (JsonException)
             {
-                // Fall back to status-based message when response is not JSON.
+                // Ha a válasz nem JSON, marad az alapértelmezett státuszkód alapú magyar hibaüzenet
             }
         }
 

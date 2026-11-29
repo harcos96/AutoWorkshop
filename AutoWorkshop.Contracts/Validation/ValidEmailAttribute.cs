@@ -3,9 +3,7 @@ using System.Net.Mail;
 
 namespace AutoWorkshop.Contracts.Validation;
 
-/// <summary>
-/// Validates that a string is a non-whitespace, syntactically valid email address with a qualified domain.
-/// </summary>
+// E-mail formátum ellenőrzés (a kötelezőséget a NotWhiteSpace kezeli, ezért üresre nem dupláz hibát)
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field | AttributeTargets.Parameter)]
 public sealed class ValidEmailAttribute : ValidationAttribute
 {

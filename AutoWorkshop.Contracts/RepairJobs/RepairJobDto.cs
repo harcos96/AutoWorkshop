@@ -2,9 +2,7 @@ using AutoWorkshop.Contracts.Enums;
 
 namespace AutoWorkshop.Contracts.RepairJobs;
 
-/// <summary>
-/// Read model representing a workshop repair job including its customer name and dynamic hour estimate.
-/// </summary>
+// Munka válaszmodell: benne van az ügyfél neve és a dinamikusan számolt munkaóra is
 public sealed record RepairJobDto(
     int Id,
     int CustomerId,

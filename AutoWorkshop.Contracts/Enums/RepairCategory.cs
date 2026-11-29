@@ -2,9 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace AutoWorkshop.Contracts.Enums;
 
-/// <summary>
-/// Supported workshop repair categories defined by the domain specification.
-/// </summary>
+// A szervizben vállalt munkakategóriák
 public enum RepairCategory
 {
     [Display(Name = "Karosszéria")]

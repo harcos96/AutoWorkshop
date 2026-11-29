@@ -2,9 +2,7 @@ using AutoWorkshop.Contracts.Enums;
 
 namespace AutoWorkshop.Api.Domain.Exceptions;
 
-/// <summary>
-/// Thrown when attempting a forbidden or undefined repair status transition (e.g., moving backward).
-/// </summary>
+// Tiltott (visszafelé irányuló) állapotváltásnál dobjuk (400-ra fordul)
 public sealed class InvalidStatusTransitionException : WorkshopException
 {
     public RepairStatus CurrentStatus { get; }

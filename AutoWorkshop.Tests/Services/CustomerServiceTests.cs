@@ -8,6 +8,7 @@ using NSubstitute;
 
 namespace AutoWorkshop.Tests.Services;
 
+// Ügyfél service egységtesztek mockolt repository-val (CRUD, Trim, e-mail és hosszkorlátok)
 public sealed class CustomerServiceTests
 {
     private readonly ICustomerRepository _customerRepository = Substitute.For<ICustomerRepository>();

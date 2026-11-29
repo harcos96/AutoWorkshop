@@ -1,8 +1,6 @@
 namespace AutoWorkshop.Contracts.Customers;
 
-/// <summary>
-/// Read model representing a registered workshop customer.
-/// </summary>
+// Ezt adja vissza az API egy ügyfélről (csak olvasható record)
 public sealed record CustomerDto(
     int Id,
     string FullName,

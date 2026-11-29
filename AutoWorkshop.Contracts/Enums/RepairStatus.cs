@@ -2,9 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace AutoWorkshop.Contracts.Enums;
 
-/// <summary>
-/// Lifecycle status of a repair job. Transitions are strictly forward-only.
-/// </summary>
+// Munka állapotai – csak előre léptethető (0 -> 1 -> 2)
 public enum RepairStatus
 {
     [Display(Name = "Felvett Munka")]

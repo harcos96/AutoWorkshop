@@ -9,6 +9,7 @@ using AutoWorkshop.Tests.TestDoubles;
 
 namespace AutoWorkshop.Tests.Validation;
 
+// DTO validációs attribútumok, rendszámszabályok, enumok és JSON kötelezőség tesztjei
 public sealed class ContractValidationTests
 {
     private const int ReferenceYear = 2026;

@@ -4,9 +4,7 @@ using AutoWorkshop.Contracts.Enums;
 
 namespace AutoWorkshop.Contracts.RepairJobs;
 
-/// <summary>
-/// Request payload for advancing a repair job's workflow status via PATCH.
-/// </summary>
+// Csak állapot és opcionális napló frissítése (PATCH kéréshez)
 public sealed class UpdateRepairJobStatusRequest : IValidatableObject
 {
     [Display(Name = "Munka állapota")]

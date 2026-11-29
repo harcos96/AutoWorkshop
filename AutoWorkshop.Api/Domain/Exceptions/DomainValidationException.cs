@@ -1,8 +1,6 @@
 namespace AutoWorkshop.Api.Domain.Exceptions;
 
-/// <summary>
-/// Thrown when service-layer domain validation fails, carrying structured field-level errors.
-/// </summary>
+// Szervizoldali validációs hiba mezőnkénti hibaüzenetekkel (400-ra fordul)
 public sealed class DomainValidationException : WorkshopException
 {
     public IReadOnlyDictionary<string, string[]> Errors { get; }

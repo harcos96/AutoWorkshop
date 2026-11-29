@@ -7,10 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AutoWorkshop.Api.Middleware;
 
-/// <summary>
-/// Centralized exception handler converting domain, concurrency, and unhandled exceptions into
-/// RFC 7807 <see cref="ProblemDetails"/> / <see cref="ValidationProblemDetails"/> responses.
-/// </summary>
+// Központi hibakezelő: minden kivételt egységes magyar ProblemDetails (RFC 7807) válaszra fordít
 public sealed class WorkshopExceptionHandler(
     IProblemDetailsService problemDetailsService,
     ILogger<WorkshopExceptionHandler> logger) : IExceptionHandler
@@ -22,6 +19,7 @@ public sealed class WorkshopExceptionHandler(
         Exception exception,
         CancellationToken cancellationToken)
     {
+        // Ha a kliens szakította meg a kérést, nem naplózunk 500-as hibát
         if (exception is OperationCanceledException && httpContext.RequestAborted.IsCancellationRequested)
         {
             logger.LogInformation(

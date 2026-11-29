@@ -1,12 +1,12 @@
 @AutoWorkshop_HostAddress = http://localhost:5150
 
-### List customers
+### Ügyfelek listázása
 GET {{AutoWorkshop_HostAddress}}/api/customers
 Accept: application/json
 
 ###
 
-### List repair jobs
+### Munkák listázása
 GET {{AutoWorkshop_HostAddress}}/api/repair-jobs
 Accept: application/json
 

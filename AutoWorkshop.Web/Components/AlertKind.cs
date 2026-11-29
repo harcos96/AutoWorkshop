@@ -1,8 +1,6 @@
 namespace AutoWorkshop.Web.Components;
 
-/// <summary>
-/// Visual severity level for <see cref="AlertBanner"/>.
-/// </summary>
+// Az AlertBanner megjelenítési típusa (színkód)
 public enum AlertKind
 {
     Error,

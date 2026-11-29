@@ -2,9 +2,7 @@ using AutoWorkshop.Api.Domain.Entities;
 
 namespace AutoWorkshop.Api.Repositories;
 
-/// <summary>
-/// Data access contract for workshop customers.
-/// </summary>
+// Ügyfelek adatbázis-műveleteinek interfésze (a tesztelhetőség miatt külön interfész)
 public interface ICustomerRepository
 {
     Task<IReadOnlyList<Customer>> GetAllAsync(CancellationToken cancellationToken = default);

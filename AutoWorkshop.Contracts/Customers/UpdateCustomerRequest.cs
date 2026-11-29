@@ -3,9 +3,7 @@ using AutoWorkshop.Contracts.Validation;
 
 namespace AutoWorkshop.Contracts.Customers;
 
-/// <summary>
-/// Request payload for updating an existing customer's profile details.
-/// </summary>
+// Meglévő ügyfél módosítási kérése (az azonosító az URL-ből jön)
 public sealed class UpdateCustomerRequest
 {
     [Display(Name = "Ügyfél neve")]

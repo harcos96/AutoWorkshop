@@ -4,9 +4,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace AutoWorkshop.Api.Data.Configurations;
 
-/// <summary>
-/// Fluent EF Core table and column mapping for <see cref="Customer"/>.
-/// </summary>
+// Customers tábla EF Core leképezése (hosszkorlátok megegyeznek a DTO validációval)
 public sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
 {
     public void Configure(EntityTypeBuilder<Customer> builder)

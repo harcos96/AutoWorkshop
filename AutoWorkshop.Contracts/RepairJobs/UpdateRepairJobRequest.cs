@@ -5,9 +5,7 @@ using AutoWorkshop.Contracts.Validation;
 
 namespace AutoWorkshop.Contracts.RepairJobs;
 
-/// <summary>
-/// Request payload for updating an existing repair job, including forward-only status changes.
-/// </summary>
+// Meglévő munka teljes szerkesztése (PUT kéréshez)
 public sealed class UpdateRepairJobRequest : IValidatableObject
 {
     [Display(Name = "Ügyfél")]

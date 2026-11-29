@@ -5,6 +5,7 @@ using AutoWorkshop.Tests.TestDoubles;
 
 namespace AutoWorkshop.Tests.Services;
 
+// Munkaóra-becslés egységtesztek: minden kategória, járműkor, súlyosság és leterheltségi határérték
 public sealed class WorkHourEstimatorTests
 {
     private const int ReferenceYear = 2026;

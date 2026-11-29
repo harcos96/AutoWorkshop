@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace AutoWorkshop.Api.Controllers;
 
+// Javítási munkák REST végpontjai (CRUD + PATCH állapotváltás)
 [ApiController]
 [Route("api/repair-jobs")]
 public sealed class RepairJobsController(IRepairJobService repairJobService) : ControllerBase

@@ -9,6 +9,7 @@ using Serilog;
 
 const string CorsPolicyName = "WorkshopWebClient";
 
+// Indulás előtti alap logger, hogy a startup hibák se vesszenek el
 Log.Logger = new LoggerConfiguration()
     .WriteTo.Console()
     .CreateBootstrapLogger();
@@ -22,12 +23,14 @@ try
         .ReadFrom.Services(services)
         .Enrich.FromLogContext());
 
+    // Kikapcsoljuk az automatikus angol [Required] üzenetet, a magyar validátoraink intézik
     builder.Services.AddControllers(options =>
         {
             options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
         })
         .ConfigureApiBehaviorOptions(options =>
         {
+            // Modell-validációs hibánál is magyar RFC 7807 választ küldünk vissza
             options.InvalidModelStateResponseFactory = context =>
             {
                 ValidationProblemDetails problemDetails = new(context.ModelState)
@@ -46,6 +49,7 @@ try
         })
         .AddJsonOptions(options =>
         {
+            // Az enumokat szövegként szerializáljuk JSON-ban számok helyett
             options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
         });
 
@@ -60,6 +64,7 @@ try
     builder.Services.AddDbContext<WorkshopDbContext>(options =>
         options.UseSqlite(connectionString));
 
+    // DI regisztrációk (a DbContext miatt a repository-k és service-ek Scoped élettartamúak)
     builder.Services.AddSingleton(TimeProvider.System);
     builder.Services.AddScoped<ICustomerRepository, CustomerRepository>();
     builder.Services.AddScoped<IRepairJobRepository, RepairJobRepository>();
@@ -83,6 +88,7 @@ try
 
     WebApplication app = builder.Build();
 
+    // Induláskor lefuttatjuk a függőben lévő SQLite migrációkat
     using (IServiceScope scope = app.Services.CreateScope())
     {
         WorkshopDbContext dbContext = scope.ServiceProvider.GetRequiredService<WorkshopDbContext>();
@@ -92,6 +98,7 @@ try
         }
     }
 
+    // Fontos a sorrend: a Serilog előbb van, így a kezelt 404/400 hibákat nem 500-ként logolja
     app.UseSerilogRequestLogging();
     app.UseExceptionHandler();
 

@@ -7,6 +7,7 @@ using NSubstitute;
 
 namespace AutoWorkshop.Tests.Controllers;
 
+// Munka kontroller tesztek (HTTP válaszok, CreatedAtAction útvonal és PATCH delegálás)
 public sealed class RepairJobsControllerTests
 {
     private readonly IRepairJobService _repairJobService = Substitute.For<IRepairJobService>();

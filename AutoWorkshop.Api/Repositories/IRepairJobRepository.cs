@@ -2,10 +2,7 @@ using AutoWorkshop.Api.Domain.Entities;
 
 namespace AutoWorkshop.Api.Repositories;
 
-/// <summary>
-/// Data access contract for workshop repair jobs, including customer-scoped queries
-/// and active workload counting.
-/// </summary>
+// Munkák adatbázis-műveletei, ügyfél szerinti szűréssel és aktív munkaszámlálással
 public interface IRepairJobRepository
 {
     Task<IReadOnlyList<RepairJob>> GetAllAsync(CancellationToken cancellationToken = default);

@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AutoWorkshop.Tests.Repositories;
 
+// Valódi in-memory SQLite tesztek: kaszkádolt törlés, CountActiveAsync, AsNoTracking és detached Update
 public sealed class WorkshopRepositoryTests : IAsyncLifetime
 {
     private SqliteConnection _connection = null!;

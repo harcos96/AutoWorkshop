@@ -6,6 +6,7 @@ using AutoWorkshop.Contracts.RepairJobs;
 
 namespace AutoWorkshop.Tests.Mapping;
 
+// Entitás -> DTO leképezés tesztjei (null ellenőrzések és ügyfélnév fallback sorrend)
 public sealed class WorkshopMappingsTests
 {
     [Fact]

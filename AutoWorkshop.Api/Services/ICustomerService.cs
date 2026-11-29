@@ -2,9 +2,7 @@ using AutoWorkshop.Contracts.Customers;
 
 namespace AutoWorkshop.Api.Services;
 
-/// <summary>
-/// Application service contract for customer CRUD operations.
-/// </summary>
+// Ügyfélkezelés üzleti logika interfész
 public interface ICustomerService
 {
     Task<IReadOnlyList<CustomerDto>> GetAllAsync(CancellationToken cancellationToken = default);

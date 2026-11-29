@@ -1,8 +1,6 @@
 namespace AutoWorkshop.Contracts.Enums;
 
-/// <summary>
-/// Provides Hungarian UI display labels for domain enum values.
-/// </summary>
+// Magyar megjelenítési nevek az enumokhoz (a UI és a hibaüzenetek is ezt használják)
 public static class EnumDisplayExtensions
 {
     public static string ToDisplayName(this RepairCategory category) => category switch

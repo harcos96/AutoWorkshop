@@ -2,9 +2,7 @@ using System.Net;
 
 namespace AutoWorkshop.Web.Services;
 
-/// <summary>
-/// Represents a structured error returned by the AutoWorkshop REST API or a network failure.
-/// </summary>
+// A REST API hibaválaszait és hálózati hibákat fogja össze egy típusba a frontend számára
 public sealed class ApiException : Exception
 {
     public HttpStatusCode StatusCode { get; }
