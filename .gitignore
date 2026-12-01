@@ -46,3 +46,4 @@ Desktop.ini
 .agent/
 docs/
 *.md
+!/README.md
